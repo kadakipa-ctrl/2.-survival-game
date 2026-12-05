@@ -348,12 +348,26 @@ function animate() {
 
 updateUI(); chooseTool("hand"); animate();
 window.addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-// ---------- نظام الأونلاين (Multiplayer) ----------
+// ---------- شاشة البداية والأونلاين باسم اللاعب ----------
+let myPlayerName = "لاعب";
+const startScreen = document.getElementById("startScreen");
+const playBtn = document.getElementById("playBtn");
+const nameInput = document.getElementById("playerNameInput");
+
+if (playBtn) {
+  playBtn.onclick = () => {
+    const val = nameInput.value.trim();
+    if (val) myPlayerName = val;
+    startScreen.style.display = "none";
+    renderer.domElement.requestPointerLock();
+  };
+}
+
 if (typeof io !== "undefined") {
   const socket = io();
   const otherPlayers = {};
 
-  function createPlayerMesh(id) {
+  function createPlayerMesh(id, name) {
     const group = new THREE.Group();
     const body = new THREE.Mesh(
       new THREE.BoxGeometry(0.8, 1.6, 0.5),
@@ -365,19 +379,35 @@ if (typeof io !== "undefined") {
       new THREE.MeshStandardMaterial({ color: 0xf1c40f })
     );
     head.position.y = 1.9;
-    group.add(body, head);
+
+    // رسم اسم اللاعب فوق رأسه
+    const canvas = document.createElement("canvas");
+    canvas.width = 256; canvas.height = 64;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.fillRect(0, 10, 256, 44);
+    ctx.font = "bold 26px Arial";
+    ctx.fillStyle = "white";
+    ctx.textAlign = "center";
+    ctx.fillText(name || "لاعب", 128, 42);
+    const nameTex = new THREE.CanvasTexture(canvas);
+    const nameSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTex }));
+    nameSprite.position.y = 2.6;
+    nameSprite.scale.set(2.2, 0.55, 1);
+
+    group.add(body, head, nameSprite);
     scene.add(group);
     otherPlayers[id] = group;
   }
 
   socket.on("currentPlayers", (players) => {
     for (const id in players) {
-      if (id !== socket.id && !otherPlayers[id]) createPlayerMesh(id);
+      if (id !== socket.id && !otherPlayers[id]) createPlayerMesh(id, players[id].name);
     }
   });
 
   socket.on("newPlayer", (data) => {
-    if (!otherPlayers[data.id]) createPlayerMesh(data.id);
+    if (!otherPlayers[data.id]) createPlayerMesh(data.id, data.player.name);
   });
 
   socket.on("playerMoved", (data) => {
@@ -399,7 +429,8 @@ if (typeof io !== "undefined") {
       x: camera.position.x,
       y: camera.position.y,
       z: camera.position.z,
-      yaw: yaw
+      yaw: yaw,
+      name: myPlayerName
     });
   }, 50);
 }

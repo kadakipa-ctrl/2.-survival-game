@@ -3,17 +3,49 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SURVIVAL WORLD</title>
+<title>SURVIVAL WORLD - لعبة البقاء أونلاين</title>
+
+<!-- بطاقة المعاينة والصورة المصغرة عند مشاركة الرابط وفي جوجل -->
+<meta name="description" content="العب لعبة البقاء ثلاثية الأبعاد أونلاين مع أصدقائك! اجمع الموارد، ابنِ منزلك، وابقَ على قيد الحياة.">
+<meta property="og:title" content="SURVIVAL WORLD - العب أونلاين الآن">
+<meta property="og:description" content="عالم مفتوح للبقاء والبناء الجماعي في المتصفح مجاناً.">
+<meta property="og:image" content="https://onrender.com">
+<meta property="og:url" content="https://onrender.com">
+
 <link rel="stylesheet" href="style.css">
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://jsdelivr.net"></script>
+<style>
+  #startScreen {
+    position: fixed; inset: 0; background: rgba(15, 25, 18, 0.92);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 100; color: white; text-align: center;
+  }
+  #startScreen h1 { font-size: 48px; color: #e6c36a; margin-bottom: 10px; text-shadow: 0 4px 10px black; }
+  #startScreen p { color: #ccc; margin-bottom: 25px; font-size: 16px; }
+  #playerNameInput {
+    padding: 14px 20px; font-size: 18px; border-radius: 8px; border: 2px solid #e6c36a;
+    background: #1d2b21; color: white; text-align: center; width: 280px; margin-bottom: 15px; outline: none;
+  }
+  #playBtn {
+    padding: 14px 40px; font-size: 20px; font-weight: bold; border-radius: 8px; border: none;
+    background: #4caf50; color: white; cursor: pointer; transition: 0.2s; width: 280px;
+  }
+  #playBtn:hover { background: #45a049; transform: scale(1.03); }
+</style>
 </head>
 <body>
 
-<div id="loading">SURVIVAL WORLD</div>
+<!-- شاشة كتابة الاسم مثل Tribals.io -->
+<div id="startScreen">
+  <h1>SURVIVAL WORLD</h1>
+  <p>اكتب اسمك المستعار وادخل إلى عالم البقاء أونلاين</p>
+  <input type="text" id="playerNameInput" placeholder="اكتب اسمك هنا..." maxlength="15">
+  <button id="playBtn">العب الآن ▶</button>
+</div>
 
 <div id="hud">
   <div id="crosshair">+</div>
-  <div id="instructions">انقر داخل العالم للعب | WASD للحركة</div>
+  <div id="instructions">انقر داخل العالم للتحكم | WASD للحركة</div>
   <div id="hotbar">
     <div class="slot selected">🪓<small>1</small></div>
     <div class="slot">⛏️<small>2</small></div>
