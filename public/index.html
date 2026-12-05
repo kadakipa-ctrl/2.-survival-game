@@ -12,7 +12,6 @@
 <meta property="og:url" content="https://onrender.com">
 
 <link rel="stylesheet" href="style.css">
-<script src="three.min.js"></script>
 <style>
   #startScreen {
     position: fixed; inset: 0; background: rgba(15, 25, 18, 0.92);
@@ -54,6 +53,12 @@
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
-<script src="game.js"></script>
+<script type="module">
+  import * as THREE from 'https://esm.sh';
+  window.THREE = THREE;
+  const s = document.createElement('script');
+  s.src = 'game.js';
+  document.body.appendChild(s);
+</script>
 </body>
 </html>
