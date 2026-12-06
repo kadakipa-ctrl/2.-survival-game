@@ -924,3 +924,112 @@ animate = function() {
   }
   prevAnimateAllLang();
 };
+// ---------- تحديث التصادم الشامل (جدار + باب + نافذة + أرضية + سقف) + فتح العجلة أثناء المشي ----------
+
+// 1. مصفوفة التصادم ثلاثية الأبعاد (صناديق صلبة دقيقة)
+const solidBoxes = [];
+
+// دالة إضافة صندوق تصادم لأي قطعة بناء
+function registerPieceCollision(type, x, y, z, rotY) {
+  const cos = Math.abs(Math.cos(rotY));
+  const sin = Math.abs(Math.sin(rotY));
+
+  if (type === "foundation") {
+    // الأرضية: يمكنك المشي فوقها ولا تغوص فيها
+    solidBoxes.push({ minX: x - 2.0, maxX: x + 2.0, minY: y - 0.5, maxY: y + 0.35, minZ: z - 2.0, maxZ: z + 2.0, isFloor: true });
+  } else if (type === "roof") {
+    // السقف: يمنع القفز من خلاله من الأسفل، ويسمح بالمشي فوقه من الأعلى
+    solidBoxes.push({ minX: x - 2.05, maxX: x + 2.05, minY: y + 2.85, maxY: y + 3.25, minZ: z - 2.05, maxZ: z + 2.05, isRoof: true });
+  } else if (type === "wall" || type === "window") {
+    // الجدار والنافذة: جدار صلب كامل من الأرض للسقف
+    const halfX = cos > 0.5 ? 2.05 : 0.35;
+    const halfZ = cos > 0.5 ? 0.35 : 2.05;
+    solidBoxes.push({ minX: x - halfX, maxX: x + halfX, minY: y, maxY: y + 3.1, minZ: z - halfZ, maxZ: z + halfZ });
+  } else if (type === "door") {
+    // إطار الباب: عمودان صلبان على اليمين واليسار + عارضة علوية، والمنتصف مفتوح للمرور
+    const c = Math.cos(rotY), s = Math.sin(rotY);
+    [-1.4, 1.4].forEach(offset => {
+      const px = x + offset * c;
+      const pz = z - offset * s;
+      const halfX = cos > 0.5 ? 0.65 : 0.35;
+      const halfZ = cos > 0.5 ? 0.35 : 0.65;
+      solidBoxes.push({ minX: px - halfX, maxX: px + halfX, minY: y, maxY: y + 3.1, minZ: pz - halfZ, maxZ: pz + halfZ });
+    });
+    // العارضة العلوية للباب
+    const halfX = cos > 0.5 ? 2.0 : 0.35;
+    const halfZ = cos > 0.5 ? 0.35 : 2.0;
+    solidBoxes.push({ minX: x - halfX, maxX: x + halfX, minY: y + 2.25, maxY: y + 3.1, minZ: z - halfZ, maxZ: z + halfZ });
+  }
+}
+
+// ربط التصادم الشامل مع دالة البناء
+const prevSpawnMesh = spawnBuildingMesh;
+spawnBuildingMesh = function(type, x, y, z, rotY) {
+  prevSpawnMesh(type, x, y, z, rotY);
+  registerPieceCollision(type, x, y, z, rotY);
+};
+
+// حل التصادم ثلاثي الأبعاد (أفقي وعمودي) في كل إطار
+function resolve3DCollisions() {
+  const playerRadius = 0.45;
+  const playerHeight = 1.8;
+  const feetY = camera.position.y - playerHeight;
+  const headY = camera.position.y + 0.15;
+
+  for (const b of solidBoxes) {
+    const overlapX = camera.position.x + playerRadius > b.minX && camera.position.x - playerRadius < b.maxX;
+    const overlapZ = camera.position.z + playerRadius > b.minZ && camera.position.z - playerRadius < b.maxZ;
+
+    if (overlapX && overlapZ) {
+      // 1. الوقوف فوق الأرضية أو فوق السقف
+      if (feetY <= b.maxY && feetY >= b.maxY - 0.5 && velocityY <= 0) {
+        camera.position.y = b.maxY + playerHeight;
+        velocityY = 0;
+        canJump = true;
+        continue;
+      }
+      // 2. الاصطدام بالسقف أو عارضة الباب من الأسفل عند القفز
+      if (headY >= b.minY && feetY < b.minY && velocityY > 0) {
+        camera.position.y = b.minY - 0.2;
+        velocityY = 0;
+        continue;
+      }
+      // 3. التصادم الجانبي مع الجدران والأبواب والأشجار
+      if (headY > b.minY + 0.15 && feetY < b.maxY - 0.15) {
+        const penLeft = (camera.position.x + playerRadius) - b.minX;
+        const penRight = b.maxX - (camera.position.x - playerRadius);
+        const penFront = (camera.position.z + playerRadius) - b.minZ;
+        const penBack = b.maxZ - (camera.position.z - playerRadius);
+        const minPen = Math.min(penLeft, penRight, penFront, penBack);
+
+        if (minPen === penLeft) camera.position.x = b.minX - playerRadius;
+        else if (minPen === penRight) camera.position.x = b.maxX + playerRadius;
+        else if (minPen === penFront) camera.position.z = b.minZ - playerRadius;
+        else if (minPen === penBack) camera.position.z = b.maxZ + playerRadius;
+      }
+    }
+  }
+}
+
+// 2. السماح بفتح عجلة البناء أثناء المشي (بدون إيقاف أزرار الحركة)
+window.addEventListener("mousedown", (e) => {
+  // زر الفأرة الأيمن (button === 2) يفتح أو يغلق العجلة فوراً حتى أثناء المشي
+  if (e.button === 2 && holdingPlan) {
+    e.preventDefault();
+    const wheel = document.getElementById("buildWheel");
+    if (wheel.style.display === "block") {
+      wheel.style.display = "none";
+      renderer.domElement.requestPointerLock();
+    } else {
+      document.exitPointerLock();
+      wheel.style.display = "block";
+    }
+  }
+}, true);
+
+// تشغيل التصادم ثلاثي الأبعاد في حلقة اللعبة
+const prevAnimate3D = animate;
+animate = function() {
+  prevAnimate3D();
+  resolve3DCollisions();
+};
