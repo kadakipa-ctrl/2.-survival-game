@@ -348,43 +348,138 @@ function animate() {
 
 updateUI(); chooseTool("hand"); animate();
 window.addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-// ---------- شاشة البداية والأونلاين باسم اللاعب ----------
-let myPlayerName = "لاعب";
-const startScreen = document.getElementById("startScreen");
-const playBtn = document.getElementById("playBtn");
-const nameInput = document.getElementById("playerNameInput");
+// ---------- التطوير الشامل: التصادم، القتال، البناء الجماعي، والدردشة ----------
+const colliders = []; // قائمة الأجسام الصلبة للتصادم
 
-if (playBtn) {
-  playBtn.onclick = () => {
-    const val = nameInput.value.trim();
-    if (val) myPlayerName = val;
-    startScreen.style.display = "none";
-    renderer.domElement.requestPointerLock();
-  };
+// تسجيل الأشجار والصخور الموجودة في العالم كأجسام صلبة ومُرقّمة
+let resCounter = 0;
+const resourceMap = {};
+scene.children.forEach(obj => {
+  if (obj.userData && obj.userData.type) {
+    resCounter++;
+    obj.userData.resId = "res_" + resCounter;
+    resourceMap[obj.userData.resId] = obj;
+    if (obj.userData.type === "tree" || obj.userData.type === "rock") {
+      colliders.push({ x: obj.position.x, z: obj.position.z, r: 0.9, obj: obj });
+    }
+  }
+});
+
+// دالة منع المرور عبر الأجسام الصلبة (التصادم)
+function resolveCollisions() {
+  for (let i = colliders.length - 1; i >= 0; i--) {
+    const c = colliders[i];
+    if (c.obj && !c.obj.parent) { colliders.splice(i, 1); continue; }
+    const dx = camera.position.x - c.x;
+    const dz = camera.position.z - c.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < c.r && dist > 0.001) {
+      const push = (c.r - dist) / dist;
+      camera.position.x += dx * push;
+      camera.position.z += dz * push;
+    }
+  }
+}
+
+// حقن التصادم داخل حلقة الحركة
+const origAnimate = animate;
+animate = function() {
+  resolveCollisions();
+  origAnimate();
+};
+
+// دالة بناء المجسمات (محلياً ولللاعبين الآخرين)
+function spawnBuildingMesh(type, x, y, z, rotY) {
+  let obj;
+  if (type === "foundation") {
+    obj = new THREE.Mesh(new THREE.BoxGeometry(4, 0.3, 4), mats.wood);
+    obj.position.set(x, y + 0.15, z);
+  } else if (type === "wall") {
+    obj = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 0.25), mats.wood);
+    obj.position.set(x, y + 1.5, z);
+    obj.rotation.y = rotY;
+    colliders.push({ x: x, z: z, r: 1.6, obj: obj }); // تصادم مع الجدار
+  } else if (type === "roof") {
+    obj = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.25, 4.2), mats.wood);
+    obj.position.set(x, y + 3.1, z);
+  } else if (type === "fire") {
+    obj = new THREE.Group();
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.4, 1.2, 6), new THREE.MeshBasicMaterial({ color: 0xff6600 }));
+    flame.position.y = 0.6;
+    obj.add(flame);
+    obj.position.set(x, y, z);
+    colliders.push({ x: x, z: z, r: 0.7, obj: obj });
+  }
+  if (obj) scene.add(obj);
 }
 
 if (typeof io !== "undefined") {
   const socket = io();
   const otherPlayers = {};
 
+  // تعديل دالة البناء لترسل البناء للسيرفر
+  placeAt = function(x, z) {
+    const y = getGroundHeightAt(x, z);
+    const type = buildMode;
+    spawnBuildingMesh(type, x, y, z, yaw);
+    socket.emit("buildObject", { type, x, y, z, rotY: yaw });
+    buildMode = "";
+    say("تم البناء ومزامنته مع الجميع!");
+  };
+
+  // تعديل دالة الجمع لتشمل ضرب اللاعبين ومزامنة قطع الأشجار
+  const oldGather = gather;
+  gather = function() {
+    swingTime = 1;
+    if (buildMode) return placeAt(camera.position.x - Math.sin(yaw) * 4, camera.position.z - Math.cos(yaw) * 4);
+
+    // فحص هل هناك لاعب أمامك لضربه
+    raycaster.setFromCamera(center, camera);
+    const playerMeshes = Object.values(otherPlayers);
+    const playerHits = raycaster.intersectObjects(playerMeshes, true);
+    if (playerHits.length > 0 && playerHits[0].distance <= 4.5) {
+      let hitObj = playerHits[0].object;
+      while (hitObj.parent && !hitObj.userData.playerId) hitObj = hitObj.parent;
+      if (hitObj.userData.playerId) {
+        const dmg = selectedTool === "sword" ? 35 : (selectedTool === "axe" ? 20 : 10);
+        socket.emit("attackPlayer", { targetId: hitObj.userData.playerId, damage: dmg });
+        say(`⚔️ أصبت اللاعب (-${dmg} HP)`);
+        return;
+      }
+    }
+
+    // فحص قطع الأشجار ومزامنتها
+    const hits = raycaster.intersectObjects(scene.children, true);
+    for (const hit of hits) {
+      if (hit.distance > 6) break;
+      if (hit.object.userData && hit.object.userData.target) {
+        const t = hit.object.userData.target;
+        const willBreak = (t.userData.hp - 1) <= 0;
+        oldGather();
+        if (willBreak && t.userData.resId) socket.emit("destroyResource", t.userData.resId);
+        return;
+      }
+    }
+  };
+
+  // رسم شخصية متكاملة (جسم + رأس + ذراعين + اسم)
   function createPlayerMesh(id, name) {
     const group = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.8, 1.6, 0.5),
-      new THREE.MeshStandardMaterial({ color: 0xe74c3c })
-    );
-    body.position.y = 0.8;
-    const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.5, 0.5, 0.5),
-      new THREE.MeshStandardMaterial({ color: 0xf1c40f })
-    );
-    head.position.y = 1.9;
+    group.userData.playerId = id;
 
-    // رسم اسم اللاعب فوق رأسه
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.4, 0.45), new THREE.MeshStandardMaterial({ color: 0x2980b9 }));
+    body.position.y = 0.9;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshStandardMaterial({ color: 0xf1c40f }));
+    head.position.y = 1.9;
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.1, 0.25), new THREE.MeshStandardMaterial({ color: 0xe67e22 }));
+    armL.position.set(-0.55, 1.0, 0);
+    const armR = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.1, 0.25), new THREE.MeshStandardMaterial({ color: 0xe67e22 }));
+    armR.position.set(0.55, 1.0, 0);
+
     const canvas = document.createElement("canvas");
     canvas.width = 256; canvas.height = 64;
     const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.fillStyle = "rgba(0,0,0,0.6)";
     ctx.fillRect(0, 10, 256, 44);
     ctx.font = "bold 26px Arial";
     ctx.fillStyle = "white";
@@ -395,15 +490,19 @@ if (typeof io !== "undefined") {
     nameSprite.position.y = 2.6;
     nameSprite.scale.set(2.2, 0.55, 1);
 
-    group.add(body, head, nameSprite);
+    group.add(body, head, armL, armR, nameSprite);
     scene.add(group);
     otherPlayers[id] = group;
   }
 
-  socket.on("currentPlayers", (players) => {
-    for (const id in players) {
-      if (id !== socket.id && !otherPlayers[id]) createPlayerMesh(id, players[id].name);
+  socket.on("initWorld", (data) => {
+    for (const id in data.players) {
+      if (id !== socket.id && !otherPlayers[id]) createPlayerMesh(id, data.players[id].name);
     }
+    data.buildings.forEach(b => spawnBuildingMesh(b.type, b.x, b.y, b.z, b.rotY));
+    data.destroyedResources.forEach(resId => {
+      if (resourceMap[resId]) { resourceMap[resId].userData.alive = false; scene.remove(resourceMap[resId]); }
+    });
   });
 
   socket.on("newPlayer", (data) => {
@@ -417,11 +516,54 @@ if (typeof io !== "undefined") {
     }
   });
 
-  socket.on("playerDisconnected", (id) => {
-    if (otherPlayers[id]) {
-      scene.remove(otherPlayers[id]);
-      delete otherPlayers[id];
+  socket.on("objectBuilt", (b) => spawnBuildingMesh(b.type, b.x, b.y, b.z, b.rotY));
+
+  socket.on("resourceDestroyed", (resId) => {
+    if (resourceMap[resId]) { resourceMap[resId].userData.alive = false; scene.remove(resourceMap[resId]); }
+  });
+
+  socket.on("updateHp", (data) => {
+    if (data.id === socket.id) {
+      document.getElementById("hpBar").style.width = data.hp + "%";
+      document.getElementById("hpText").innerText = `HP: ${data.hp} / 100`;
     }
+  });
+
+  socket.on("playerKilled", (data) => {
+    if (data.victimId === socket.id) {
+      camera.position.set(0, 5, 5);
+      say(`💀 قتلك اللاعب ${data.killerName}!`);
+    }
+  });
+
+  socket.on("playerDisconnected", (id) => {
+    if (otherPlayers[id]) { scene.remove(otherPlayers[id]); delete otherPlayers[id]; }
+  });
+
+  // برمجة صندوق الدردشة
+  const chatInput = document.getElementById("chatInput");
+  const chatMessages = document.getElementById("chatMessages");
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      if (document.activeElement === chatInput) {
+        if (chatInput.value.trim()) {
+          socket.emit("chatMessage", chatInput.value.trim());
+          chatInput.value = "";
+        }
+        chatInput.blur();
+        renderer.domElement.requestPointerLock();
+      } else {
+        document.exitPointerLock();
+        chatInput.focus();
+      }
+    }
+  });
+
+  socket.on("newChat", (data) => {
+    const div = document.createElement("div");
+    div.innerHTML = `<b style="color:#e6c36a">${data.name}:</b> ${data.text}`;
+    chatMessages.appendChild(div);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
   });
 
   setInterval(() => {
@@ -430,7 +572,7 @@ if (typeof io !== "undefined") {
       y: camera.position.y,
       z: camera.position.z,
       yaw: yaw,
-      name: myPlayerName
+      name: window.myPlayerName || "لاعب"
     });
   }, 50);
 }
