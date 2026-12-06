@@ -3,204 +3,132 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KIOKA - لعبة البقاء أونلاين | Kioka Game</title>
-
-<meta name="description" content="العب KIOKA أونلاين مجاناً في المتصفح! لعبة بقاء ثلاثية الأبعاد، اجمع الموارد، ابنِ منزلك، والعب مع أصدقائك.">
-<meta property="og:title" content="KIOKA - العب أونلاين الآن">
-<meta property="og:description" content="ادخل عالم KIOKA المفتوح للبقاء والبناء الجماعي في المتصفح مجاناً.">
-<meta property="og:image" content="https://onrender.com">
-<meta property="og:url" content="https://onrender.com">
-
+<title>KIOKA - لعبة البقاء أونلاين</title>
 <link rel="stylesheet" href="style.css">
 <style>
-  /* قائمة البداية الاحترافية */
   #startScreen {
     position: fixed; inset: 0;
     background: linear-gradient(rgba(10, 18, 12, 0.72), rgba(10, 18, 12, 0.92)), url('thumb.jpg') center/cover no-repeat;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     z-index: 100; color: white; text-align: center; font-family: Tahoma, Arial, sans-serif;
   }
-  #startScreen h1 { font-size: 64px; color: #e6c36a; margin: 0 0 5px; text-shadow: 0 5px 15px black; letter-spacing: 4px; }
+  #startScreen h1 { font-size: 64px; color: #e6c36a; margin: 0 0 5px; text-shadow: 0 5px 15px black; }
   #welcomeTag { color: #82e0aa; font-size: 15px; margin-bottom: 20px; font-weight: bold; }
   .menu-box {
     background: rgba(20, 32, 24, 0.88); padding: 25px 30px; border-radius: 14px;
-    border: 2px solid #e6c36a66; box-shadow: 0 10px 30px rgba(0,0,0,0.7); width: 320px;
+    border: 2px solid #e6c36a66; width: 320px;
   }
   .menu-btn {
     width: 100%; padding: 13px; margin: 7px 0; font-size: 18px; font-weight: bold;
-    border-radius: 8px; border: none; cursor: pointer; transition: 0.2s; color: white;
+    border-radius: 8px; border: none; cursor: pointer; color: white;
   }
-  .btn-play { background: #27ae60; font-size: 20px; }
-  .btn-play:hover { background: #2ecc71; transform: scale(1.03); }
+  .btn-play { background: #27ae60; }
   .btn-login { background: #2980b9; }
-  .btn-login:hover { background: #3498db; }
   .btn-settings { background: #7f8c8d; }
-  .btn-settings:hover { background: #95a5a6; }
-
   .sub-modal { display: none; text-align: right; direction: rtl; }
-  .sub-modal input[type="text"], .sub-modal input[type="password"], .sub-modal select {
+  .sub-modal input, .sub-modal select {
     width: 100%; box-sizing: border-box; padding: 10px; margin: 8px 0 14px;
     border-radius: 6px; border: 1px solid #e6c36a; background: #131f17; color: white;
   }
-  .sub-modal label { font-size: 14px; color: #ddd; }
-
-  #hpContainer {
-    position: fixed; bottom: 85px; left: 50%; transform: translateX(-50%);
-    width: 240px; height: 22px; background: rgba(0,0,0,0.6); border: 2px solid #fff; border-radius: 10px; overflow: hidden; z-index: 10;
+  #wakeScreen {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+    flex-direction: column; align-items: center; justify-content: center; z-index: 90; color: white;
   }
-  #hpBar { width: 100%; height: 100%; background: #e74c3c; transition: width 0.2s; }
-  #hpText { position: absolute; inset: 0; color: white; font-size: 13px; font-weight: bold; text-align: center; line-height: 20px; text-shadow: 1px 1px 2px black; }
-
-  #chatBox { position: fixed; bottom: 20px; left: 20px; width: 280px; z-index: 20; font-family: Arial, sans-serif; }
-  #chatMessages {
-    height: 120px; overflow-y: auto; background: rgba(0,0,0,0.45); color: white; padding: 8px;
-    border-radius: 8px 8px 0 0; font-size: 13px; text-align: right; direction: rtl;
+  #wakeBtn {
+    padding: 16px 45px; font-size: 24px; font-weight: bold; border-radius: 12px;
+    border: 2px solid #e6c36a; background: rgba(25, 35, 28, 0.9); color: #e6c36a; cursor: pointer;
   }
-  #chatInput {
-    width: 100%; box-sizing: border-box; padding: 8px; border: none; border-radius: 0 0 8px 8px;
-    background: rgba(20,30,20,0.85); color: white; outline: none; direction: rtl;
-  }
-
-  #buildWheel {
+  #tribalsInv {
     display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    width: 300px; height: 300px; border-radius: 50%; background: rgba(15, 25, 35, 0.9);
-    border: 4px solid #3498db; box-shadow: 0 0 30px rgba(52, 152, 219, 0.6); z-index: 50;
+    width: 720px; max-width: 94vw; height: 430px; background: rgba(18, 24, 28, 0.94);
+    border: 2px solid #e6c36a; border-radius: 12px; z-index: 60; color: white; font-family: Tahoma, Arial, sans-serif;
   }
-  .wheel-item {
-    position: absolute; width: 78px; height: 78px; border-radius: 50%; background: #1e2d3d;
-    border: 2px solid #5dade2; color: white; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; cursor: pointer; font-size: 12px; font-weight: bold; transition: 0.15s;
-  }
-  .wheel-item:hover { background: #2980b9; transform: scale(1.12); }
-  .wheel-item span { font-size: 22px; margin-bottom: 2px; }
+  .inv-half { width: 50%; height: 100%; padding: 16px; box-sizing: border-box; overflow-y: auto; direction: rtl; }
+  .inv-left { border-right: 2px solid #34495e; }
+  .inv-title { font-size: 17px; color: #e6c36a; border-bottom: 1px solid #444; padding-bottom: 8px; margin-bottom: 12px; font-weight: bold; }
+  .inv-row { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.06); padding: 8px; border-radius: 6px; margin-bottom: 8px; }
+  .drop-btn { background: #c0392b; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; }
+  .craft-btn { background: #27ae60; color: white; border: none; padding: 6px 12px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+  #hpContainer { position: fixed; bottom: 85px; left: 50%; transform: translateX(-50%); width: 240px; height: 22px; background: rgba(0,0,0,0.6); border: 2px solid #fff; border-radius: 10px; overflow: hidden; z-index: 10; }
+  #hpBar { width: 100%; height: 100%; background: #e74c3c; }
+  #hpText { position: absolute; inset: 0; color: white; font-size: 13px; font-weight: bold; text-align: center; line-height: 20px; }
+  #chatBox { position: fixed; bottom: 20px; left: 20px; width: 280px; z-index: 20; }
+  #chatMessages { height: 110px; overflow-y: auto; background: rgba(0,0,0,0.45); color: white; padding: 8px; border-radius: 8px 8px 0 0; font-size: 13px; text-align: right; direction: rtl; }
+  #chatInput { width: 100%; box-sizing: border-box; padding: 8px; border: none; border-radius: 0 0 8px 8px; background: rgba(20,30,20,0.85); color: white; outline: none; direction: rtl; }
+  #buildWheel { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 300px; height: 300px; border-radius: 50%; background: rgba(15, 25, 35, 0.9); border: 4px solid #3498db; z-index: 50; }
+  .wheel-item { position: absolute; width: 78px; height: 78px; border-radius: 50%; background: #1e2d3d; border: 2px solid #5dade2; color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; font-size: 12px; font-weight: bold; }
+  .wheel-item span { font-size: 22px; }
   #w-foundation { top: 12px; left: 111px; }
   #w-wall { top: 82px; right: 14px; }
   #w-window { bottom: 32px; right: 42px; }
   #w-door { bottom: 32px; left: 42px; }
   #w-roof { top: 82px; left: 14px; }
-  #wheelCenter {
-    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    color: #85c1e9; font-size: 13px; font-weight: bold; text-align: center; pointer-events: none;
-  }
-
-  #buildProgressWrap {
-    display: none; position: fixed; top: 56%; left: 50%; transform: translateX(-50%);
-    width: 180px; height: 12px; background: rgba(0,0,0,0.7); border: 2px solid #3498db; border-radius: 8px; overflow: hidden; z-index: 30;
-  }
+  #wheelCenter { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #85c1e9; font-size: 13px; font-weight: bold; text-align: center; }
+  #buildProgressWrap { display: none; position: fixed; top: 56%; left: 50%; transform: translateX(-50%); width: 180px; height: 12px; background: rgba(0,0,0,0.7); border: 2px solid #3498db; border-radius: 8px; overflow: hidden; z-index: 30; }
   #buildProgressBar { width: 0%; height: 100%; background: #3498db; }
 </style>
 </head>
 <body>
-
 <div id="startScreen">
   <h1>KIOKA</h1>
-  <div id="welcomeTag">مرحباً بك في عالم البقاء</div>
-
-  <!-- القائمة الرئيسية -->
+  <div id="welcomeTag">مرحباً بك</div>
   <div class="menu-box" id="mainMenuBox">
     <button class="menu-btn btn-play" onclick="startGameNow()">▶ ابدأ اللعب</button>
     <button class="menu-btn btn-login" onclick="openMenuTab('loginBox')">👤 تسجيل الدخول</button>
     <button class="menu-btn btn-settings" onclick="openMenuTab('settingsBox')">⚙️ الإعدادات</button>
   </div>
-
-  <!-- نافذة تسجيل الدخول -->
   <div class="menu-box sub-modal" id="loginBox">
-    <h3 style="margin-top:0; color:#e6c36a; text-align:center;">تسجيل الدخول / حساب جديد</h3>
-    <label>اسم اللاعب في السيرفر:</label>
-    <input type="text" id="loginUser" placeholder="اكتب اسمك المستعار..." maxlength="15">
-    <label>كلمة المرور (لحفظ الحساب):</label>
-    <input type="password" id="loginPass" placeholder="••••••••">
-    <button class="menu-btn btn-play" onclick="saveAccount()">حفظ ودخول</button>
+    <label>اسم اللاعب:</label>
+    <input type="text" id="loginUser" maxlength="15">
+    <button class="menu-btn btn-play" onclick="saveAccount()">حفظ</button>
     <button class="menu-btn btn-settings" onclick="openMenuTab('mainMenuBox')">رجوع</button>
   </div>
-
-  <!-- نافذة الإعدادات -->
   <div class="menu-box sub-modal" id="settingsBox">
-    <h3 style="margin-top:0; color:#e6c36a; text-align:center;">إعدادات اللعبة</h3>
-    <label>جودة الرسوميات (الجرافيك):</label>
-    <select id="gfxQuality">
-      <option value="high" selected>عالية جداً (ظلال + دقة كاملة)</option>
-      <option value="medium">متوسطة (متوازنة)</option>
-      <option value="low">منخفضة (أسرع للأجهزة الضعيفة)</option>
-    </select>
-    <label>حساسية الفأرة: <span id="sensVal">1.0</span></label>
-    <input type="range" id="mouseSens" min="0.3" max="2.5" step="0.1" value="1.0" style="width:100%;" oninput="document.getElementById('sensVal').innerText=this.value">
-    <button class="menu-btn btn-play" onclick="applySettings()">تطبيق وحفظ</button>
+    <label>جودة الرسوميات:</label>
+    <select id="gfxQuality"><option value="high">عالية</option><option value="medium">متوسطة</option><option value="low">منخفضة</option></select>
+    <label>حساسية الفأرة:</label>
+    <input type="range" id="mouseSens" min="0.3" max="2.5" step="0.1" value="1.0">
+    <button class="menu-btn btn-play" onclick="applySettings()">تطبيق</button>
     <button class="menu-btn btn-settings" onclick="openMenuTab('mainMenuBox')">رجوع</button>
   </div>
 </div>
-
+<div id="wakeScreen"><p>أنت نائم على شاطئ KIOKA...</p><button id="wakeBtn" onclick="wakeUpPlayer()">👁️ استيقظ</button></div>
+<div id="tribalsInv">
+  <div class="inv-half inv-left"><div class="inv-title">🎒 حقيبتك (رمي)</div><div id="invItemsList"></div></div>
+  <div class="inv-half"><div class="inv-title">🔨 الصناعة</div><div id="craftItemsList"></div></div>
+</div>
 <div id="hud">
   <div id="crosshair">+</div>
-  <div id="instructions">الحركة تعمل بأي لغة (WASD / ZQSD / عربي) | 6 للمخطط | Enter للدردشة</div>
-  <div id="hpContainer">
-    <div id="hpBar"></div>
-    <div id="hpText">HP: 100 / 100</div>
-  </div>
+  <div id="instructions">Tab للحقيبة والصناعة | E لالتقاط الأغراض | 1-5 للأدوات</div>
+  <div id="hpContainer"><div id="hpBar"></div><div id="hpText">HP: 100 / 100</div></div>
   <div id="hotbar">
-    <div class="slot selected">🪓<small>1</small></div>
-    <div class="slot">⛏️<small>2</small></div>
-    <div class="slot">🗡️<small>3</small></div>
-    <div class="slot">🪵<small>4</small></div>
-    <div class="slot">🎒<small>5</small></div>
-    <div class="slot" id="planSlot">📜<small>6</small></div>
+    <div class="slot selected" id="slot1"><span id="icon1">🪨</span><small>1</small></div>
+    <div class="slot" id="slot2"><span id="icon2"></span><small>2</small></div>
+    <div class="slot" id="slot3"><span id="icon3"></span><small>3</small></div>
+    <div class="slot" id="slot4"><span id="icon4"></span><small>4</small></div>
+    <div class="slot" id="slot5"><span id="icon5"></span><small>5</small></div>
   </div>
 </div>
-
 <div id="buildWheel">
-  <div id="wheelCenter">اختر القطعة<br>(4 خشب)</div>
+  <div id="wheelCenter">اختر القطعة</div>
   <div class="wheel-item" id="w-foundation" onclick="selectBlueprint('foundation')"><span>🟫</span>أرضية</div>
   <div class="wheel-item" id="w-wall" onclick="selectBlueprint('wall')"><span>🧱</span>جدار</div>
   <div class="wheel-item" id="w-window" onclick="selectBlueprint('window')"><span>🪟</span>نافذة</div>
   <div class="wheel-item" id="w-door" onclick="selectBlueprint('door')"><span>🚪</span>باب</div>
   <div class="wheel-item" id="w-roof" onclick="selectBlueprint('roof')"><span>⛺</span>سقف</div>
 </div>
-
 <div id="buildProgressWrap"><div id="buildProgressBar"></div></div>
-
-<div id="chatBox">
-  <div id="chatMessages"></div>
-  <input type="text" id="chatInput" placeholder="اضغط Enter للكتابة..." maxlength="60">
-</div>
-
+<div id="chatBox"><div id="chatMessages"></div><input type="text" id="chatInput" placeholder="Enter للدردشة..."></div>
 <script>
-  window.myPlayerName = localStorage.getItem("kioka_name") || "لاعب_" + Math.floor(Math.random()*900 + 100);
+  window.myPlayerName = localStorage.getItem("kioka_name") || "لاعب_" + Math.floor(Math.random()*900+100);
   window.mouseSensitivity = parseFloat(localStorage.getItem("kioka_sens") || "1.0");
   document.getElementById("welcomeTag").innerText = "مرحباً يا: " + window.myPlayerName;
   document.getElementById("loginUser").value = window.myPlayerName;
-
-  function openMenuTab(boxId) {
-    ["mainMenuBox", "loginBox", "settingsBox"].forEach(id => {
-      document.getElementById(id).style.display = (id === boxId) ? "block" : "none";
-    });
-  }
-
-  function saveAccount() {
-    const u = document.getElementById("loginUser").value.trim();
-    if (u) {
-      window.myPlayerName = u;
-      localStorage.setItem("kioka_name", u);
-      document.getElementById("welcomeTag").innerText = "تم تسجيل الدخول: " + u;
-    }
-    openMenuTab("mainMenuBox");
-  }
-
-  function applySettings() {
-    const sens = parseFloat(document.getElementById("mouseSens").value);
-    const gfx = document.getElementById("gfxQuality").value;
-    window.mouseSensitivity = sens;
-    localStorage.setItem("kioka_sens", sens);
-    if (window.setGraphicsQuality) window.setGraphicsQuality(gfx);
-    openMenuTab("mainMenuBox");
-  }
-
-  function startGameNow() {
-    document.getElementById("startScreen").style.display = "none";
-    const canvas = document.querySelector("canvas");
-    if (canvas) canvas.requestPointerLock();
-  }
+  function openMenuTab(b) { ["mainMenuBox","loginBox","settingsBox"].forEach(i => document.getElementById(i).style.display = (i===b)?"block":"none"); }
+  function saveAccount() { const u = document.getElementById("loginUser").value.trim(); if(u){ window.myPlayerName=u; localStorage.setItem("kioka_name",u); document.getElementById("welcomeTag").innerText="مرحباً يا: "+u; } openMenuTab("mainMenuBox"); }
+  function applySettings() { window.mouseSensitivity = parseFloat(document.getElementById("mouseSens").value); if(window.setGraphicsQuality) window.setGraphicsQuality(document.getElementById("gfxQuality").value); openMenuTab("mainMenuBox"); }
+  function startGameNow() { document.getElementById("startScreen").style.display="none"; if(window.enterSleepState) window.enterSleepState(); }
 </script>
-
 <script src="/socket.io/socket.io.js"></script>
 <script src="/three/three.min.js"></script>
 <script src="game.js"></script>

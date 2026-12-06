@@ -1033,3 +1033,206 @@ animate = function() {
   prevAnimate3D();
   resolve3DCollisions();
 };
+// ---------- نظام النوم والاستيقاظ + الأدوات في اليد + حقيبة Tribals.io والرمي والالتقاط ----------
+let isSleeping = true;
+const hotbarSlots = ["rock", null, null, null, null];
+let activeSlotIndex = 0;
+const droppedItems = [];
+
+const handModels = {};
+const rockMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), new THREE.MeshStandardMaterial({ color: 0x7f8c8d }));
+rockMesh.position.set(0.38, -0.32, -0.65);
+hand.add(rockMesh); handModels.rock = rockMesh;
+
+const axeGrp = new THREE.Group();
+axeGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.55, 0.06), new THREE.MeshStandardMaterial({ color: 0x6e472b })));
+const axeHead = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.05), new THREE.MeshStandardMaterial({ color: 0xbdc3c7 }));
+axeHead.position.set(0.08, 0.22, 0); axeGrp.add(axeHead);
+axeGrp.position.set(0.42, -0.3, -0.7); axeGrp.rotation.set(0.3, -0.2, 0.2);
+hand.add(axeGrp); handModels.axe = axeGrp;
+
+const pickGrp = new THREE.Group();
+pickGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.55, 0.06), new THREE.MeshStandardMaterial({ color: 0x6e472b })));
+const pickHead = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.07, 0.06), new THREE.MeshStandardMaterial({ color: 0x95a5a6 }));
+pickHead.position.set(0, 0.24, 0); pickGrp.add(pickHead);
+pickGrp.position.set(0.42, -0.3, -0.7); pickGrp.rotation.set(0.3, -0.2, 0.2);
+hand.add(pickGrp); handModels.pickaxe = pickGrp;
+
+const swordGrp = new THREE.Group();
+swordGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.05), new THREE.MeshStandardMaterial({ color: 0x5d4037 })));
+const swordBlade = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.65, 0.03), new THREE.MeshStandardMaterial({ color: 0xecf0f1 }));
+swordBlade.position.y = 0.35; swordGrp.add(swordBlade);
+swordGrp.position.set(0.42, -0.35, -0.7); swordGrp.rotation.set(0.4, 0, -0.1);
+hand.add(swordGrp); handModels.sword = swordGrp;
+
+const bareFist = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.35), new THREE.MeshStandardMaterial({ color: 0xe0ac69 }));
+bareFist.position.set(0.4, -0.35, -0.65);
+hand.add(bareFist);
+
+const toolIcons = { rock: "🪨", axe: "🪓", pickaxe: "⛏️", sword: "🗡️", plan: "📜" };
+const toolNames = { rock: "حجر صغير", axe: "فأس خشبي", pickaxe: "معول حجري", sword: "سيف حاد", plan: "مخطط البناء" };
+
+function refreshHotbarUI() {
+  for (let i = 0; i < 5; i++) {
+    const slotEl = document.getElementById("slot" + (i + 1));
+    const iconEl = document.getElementById("icon" + (i + 1));
+    if (slotEl && iconEl) {
+      iconEl.innerText = hotbarSlots[i] ? toolIcons[hotbarSlots[i]] : "";
+      slotEl.classList.toggle("selected", i === activeSlotIndex);
+    }
+  }
+}
+
+function selectSlot(idx) {
+  activeSlotIndex = idx;
+  const item = hotbarSlots[idx];
+  refreshHotbarUI();
+  Object.values(handModels).forEach(m => m.visible = false);
+  bareFist.visible = false;
+  unequipPlan();
+
+  if (!item) {
+    bareFist.visible = true;
+    selectedTool = "hand";
+  } else if (item === "plan") {
+    equipPlan();
+  } else {
+    hand.visible = true;
+    if (handModels[item]) handModels[item].visible = true;
+    selectedTool = (item === "rock") ? "hand" : item;
+  }
+}
+
+window.enterSleepState = function() {
+  isSleeping = true;
+  document.getElementById("wakeScreen").style.display = "flex";
+  camera.position.set(0, getGroundHeightAt(0, 5) + 0.45, 5);
+  pitch = 1.1;
+  camera.rotation.set(pitch, yaw, 0.3, "YXZ");
+  selectSlot(0);
+};
+
+window.wakeUpPlayer = function() {
+  isSleeping = false;
+  document.getElementById("wakeScreen").style.display = "none";
+  pitch = 0;
+  camera.position.y = getGroundHeightAt(camera.position.x, camera.position.z) + 1.8;
+  camera.rotation.set(0, yaw, 0, "YXZ");
+  renderer.domElement.requestPointerLock();
+  say("🌅 استيقظت! اضغط Tab للحقيبة والصناعة.");
+};
+
+function renderTribalsInventory() {
+  const invList = document.getElementById("invItemsList");
+  const craftList = document.getElementById("craftItemsList");
+  invList.innerHTML = "";
+  craftList.innerHTML = "";
+
+  [
+    { key: "wood", name: "🪵 خشب", count: resources.wood },
+    { key: "stone", name: "🪨 حجر", count: resources.stone },
+    { key: "leaves", name: "🍃 أوراق", count: resources.leaves },
+    { key: "fiber", name: "🧶 ألياف", count: resources.fiber }
+  ].forEach(r => {
+    if (r.count > 0) invList.innerHTML += `<div class="inv-row"><span>${r.name}: <b>${r.count}</b></span><button class="drop-btn" onclick="dropResource('${r.key}')">رمي 🔽</button></div>`;
+  });
+
+  hotbarSlots.forEach((t, idx) => {
+    if (t) invList.innerHTML += `<div class="inv-row"><span>${toolIcons[t]} ${toolNames[t]}</span><button class="drop-btn" onclick="dropTool(${idx})">رمي 🔽</button></div>`;
+  });
+
+  if (!invList.innerHTML) invList.innerHTML = "<p style='color:#888; text-align:center;'>حقيبتك فارغة</p>";
+
+  [
+    { id: "axe", title: "🪓 فأس خشبي", cost: "3 خشب + 2 حجر" },
+    { id: "pickaxe", title: "⛏️ معول حجري", cost: "3 خشب + 3 حجر" },
+    { id: "sword", title: "🗡️ سيف حاد", cost: "2 خشب + 4 حجر" },
+    { id: "plan", title: "📜 مخطط البناء", cost: "5 خشب" }
+  ].forEach(rec => {
+    craftList.innerHTML += `<div class="inv-row"><div><b>${rec.title}</b><br><small style="color:#aaa;">${rec.cost}</small></div><button class="craft-btn" onclick="craftTribalsItem('${rec.id}')">اصنع</button></div>`;
+  });
+}
+
+window.craftTribalsItem = function(id) {
+  const recMap = { axe: { w: 3, s: 2 }, pickaxe: { w: 3, s: 3 }, sword: { w: 2, s: 4 }, plan: { w: 5, s: 0 } };
+  const c = recMap[id];
+  if (resources.wood < c.w || resources.stone < c.s) return say("❌ مواردك غير كافية!");
+  if (hotbarSlots.includes(id)) return say("⚠️ لديك هذه الأداة بالفعل!");
+  const emptyIdx = hotbarSlots.indexOf(null);
+  if (emptyIdx === -1) return say("❌ شريط الأدوات ممتلئ!");
+
+  resources.wood -= c.w; resources.stone -= c.s;
+  hotbarSlots[emptyIdx] = id;
+  selectSlot(emptyIdx);
+  renderTribalsInventory();
+  say("✅ تم صنع " + toolNames[id]);
+};
+
+function spawnDroppedOnGround(kind, value, amount) {
+  const dx = camera.position.x - Math.sin(yaw) * 2.2;
+  const dz = camera.position.z - Math.cos(yaw) * 2.2;
+  const dy = getGroundHeightAt(dx, dz) + 0.25;
+  const color = kind === "tool" ? 0xf1c40f : (value === "wood" ? 0x8e5b32 : 0x7f8c8d);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.3, 0.45), new THREE.MeshStandardMaterial({ color }));
+  mesh.position.set(dx, dy, dz);
+  scene.add(mesh);
+  droppedItems.push({ kind, value, amount, mesh });
+}
+
+window.dropResource = function(resKey) {
+  if (resources[resKey] <= 0) return;
+  const amt = Math.min(5, resources[resKey]);
+  resources[resKey] -= amt;
+  spawnDroppedOnGround("res", resKey, amt);
+  renderTribalsInventory();
+  say("🔽 رميت " + amt + " (اضغط E لالتقاطه)");
+};
+
+window.dropTool = function(slotIdx) {
+  const t = hotbarSlots[slotIdx];
+  if (!t) return;
+  hotbarSlots[slotIdx] = null;
+  spawnDroppedOnGround("tool", t, 1);
+  selectSlot(activeSlotIndex);
+  renderTribalsInventory();
+  say("🔽 رميت " + toolNames[t] + " (اضغط E لالتقاطه)");
+};
+
+function pickupNearbyItem() {
+  for (let i = droppedItems.length - 1; i >= 0; i--) {
+    const item = droppedItems[i];
+    if (Math.hypot(camera.position.x - item.mesh.position.x, camera.position.z - item.mesh.position.z) < 2.8) {
+      if (item.kind === "res") { resources[item.value] += item.amount; say(`✅ التقطت +${item.amount}`); }
+      else {
+        const emptyIdx = hotbarSlots.indexOf(null);
+        if (emptyIdx === -1) return say("❌ شريط الأدوات ممتلئ!");
+        hotbarSlots[emptyIdx] = item.value; selectSlot(emptyIdx); say(`✅ التقطت ${toolNames[item.value]}`);
+      }
+      scene.remove(item.mesh); droppedItems.splice(i, 1); return;
+    }
+  }
+}
+
+document.addEventListener("keydown", (e) => {
+  if (isSleeping) return;
+  if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+  if (e.code === "Digit1") selectSlot(0);
+  if (e.code === "Digit2") selectSlot(1);
+  if (e.code === "Digit3") selectSlot(2);
+  if (e.code === "Digit4") selectSlot(3);
+  if (e.code === "Digit5") selectSlot(4);
+  if (e.code === "KeyE") pickupNearbyItem();
+  if (e.code === "Tab") {
+    e.preventDefault();
+    const inv = document.getElementById("tribalsInv");
+    if (inv.style.display === "flex") { inv.style.display = "none"; renderer.domElement.requestPointerLock(); }
+    else { document.exitPointerLock(); renderTribalsInventory(); inv.style.display = "flex"; }
+  }
+});
+
+const prevAnimateWake = animate;
+animate = function() {
+  droppedItems.forEach(d => { d.mesh.rotation.y += 0.03; });
+  if (isSleeping) { renderer.render(scene, camera); return; }
+  prevAnimateWake();
+};
