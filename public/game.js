@@ -1236,3 +1236,17 @@ animate = function() {
   if (isSleeping) { renderer.render(scene, camera); return; }
   prevAnimateWake();
 };
+// ---------- دعم الحركة باللغة العربية والفرنسية ----------
+document.addEventListener("keydown", (e) => {
+  if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+  if (e.code === "KeyW") keys.w = true;
+  if (e.code === "KeyS") keys.s = true;
+  if (e.code === "KeyA") keys.a = true;
+  if (e.code === "KeyD") keys.d = true;
+});
+document.addEventListener("keyup", (e) => {
+  if (e.code === "KeyW") keys.w = false;
+  if (e.code === "KeyS") keys.s = false;
+  if (e.code === "KeyA") keys.a = false;
+  if (e.code === "KeyD") keys.d = false;
+});
