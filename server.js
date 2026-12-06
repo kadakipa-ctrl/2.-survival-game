@@ -6,24 +6,19 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-// تقديم ملفات اللعبة الموجودة في مجلد public
+// تقديم ملفات اللعبة ومحرك Three.js من سيرفرك مباشرة
 app.use(express.static('public'));
+app.use('/three', express.static(__dirname + '/node_modules/three/build'));
 
-const players = {}; // قائمة اللاعبين المتصلين حالياً
+const players = {};
 
 io.on('connection', (socket) => {
     console.log('لاعب جديد دخل:', socket.id);
+    players[socket.id] = { x: 0, y: 2, z: 5, yaw: 0, name: "لاعب" };
 
-    // إضافة اللاعب الجديد للعالم
-    players[socket.id] = { x: 0, y: 2, z: 5, yaw: 0 };
-
-    // إرسال قائمة اللاعبين الموجودين للاعب الجديد
     socket.emit('currentPlayers', players);
-
-    // إخبار باقي اللاعبين بدخول لاعب جديد
     socket.broadcast.emit('newPlayer', { id: socket.id, player: players[socket.id] });
 
-    // استقبال حركة اللاعب وتحديثها للجميع
     socket.on('playerMovement', (data) => {
         if (players[socket.id]) {
             players[socket.id] = data;
@@ -31,7 +26,6 @@ io.on('connection', (socket) => {
         }
     });
 
-    // عند خروج اللاعب
     socket.on('disconnect', () => {
         console.log('لاعب خرج:', socket.id);
         delete players[socket.id];
