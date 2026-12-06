@@ -6,34 +6,70 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-// تقديم ملفات اللعبة ومحرك Three.js من سيرفرك مباشرة
 app.use(express.static('public'));
 app.use('/three', express.static(__dirname + '/node_modules/three/build'));
 
 const players = {};
+const buildings = []; // حفظ جميع المباني في العالم
+const destroyedResources = []; // حفظ الأشجار والصخور المقطوعة
 
 io.on('connection', (socket) => {
-    console.log('لاعب جديد دخل:', socket.id);
-    players[socket.id] = { x: 0, y: 2, z: 5, yaw: 0, name: "لاعب" };
+    players[socket.id] = { x: 0, y: 2, z: 5, yaw: 0, name: "لاعب", hp: 100 };
 
-    socket.emit('currentPlayers', players);
+    // إرسال اللاعبين والمباني والأشجار المقطوعة للاعب الجديد
+    socket.emit('initWorld', { players, buildings, destroyedResources });
     socket.broadcast.emit('newPlayer', { id: socket.id, player: players[socket.id] });
 
     socket.on('playerMovement', (data) => {
         if (players[socket.id]) {
-            players[socket.id] = data;
-            socket.broadcast.emit('playerMoved', { id: socket.id, ...data });
+            players[socket.id].x = data.x;
+            players[socket.id].y = data.y;
+            players[socket.id].z = data.z;
+            players[socket.id].yaw = data.yaw;
+            players[socket.id].name = data.name;
+            socket.broadcast.emit('playerMoved', { id: socket.id, ...players[socket.id] });
         }
     });
 
+    // مزامنة البناء
+    socket.on('buildObject', (item) => {
+        buildings.push(item);
+        socket.broadcast.emit('objectBuilt', item);
+    });
+
+    // مزامنة تقطيع الأشجار والصخور
+    socket.on('destroyResource', (resId) => {
+        if (!destroyedResources.includes(resId)) {
+            destroyedResources.push(resId);
+            socket.broadcast.emit('resourceDestroyed', resId);
+        }
+    });
+
+    // نظام القتال (الضرب)
+    socket.on('attackPlayer', (data) => {
+        const target = players[data.targetId];
+        if (target) {
+            target.hp -= data.damage;
+            if (target.hp <= 0) {
+                target.hp = 100;
+                target.x = 0; target.z = 5;
+                io.emit('playerKilled', { victimId: data.targetId, killerName: players[socket.id]?.name || "لاعب" });
+            }
+            io.emit('updateHp', { id: data.targetId, hp: target.hp });
+        }
+    });
+
+    // نظام الدردشة
+    socket.on('chatMessage', (msg) => {
+        const sender = players[socket.id]?.name || "لاعب";
+        io.emit('newChat', { name: sender, text: msg });
+    });
+
     socket.on('disconnect', () => {
-        console.log('لاعب خرج:', socket.id);
         delete players[socket.id];
         io.emit('playerDisconnected', socket.id);
     });
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-    console.log('السيرفر يعمل بنجاح! افتح المتصفح على: http://localhost:3000');
-});
+server.listen(PORT, () => console.log('السيرفر المطور يعمل بنجاح!'));
