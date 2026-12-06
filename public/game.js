@@ -1372,3 +1372,119 @@ setInterval(() => {
   if (activeMoveKeys.left) { camera.position.x -= Math.cos(yaw) * spd; camera.position.z += Math.sin(yaw) * spd; }
   if (activeMoveKeys.right) { camera.position.x += Math.cos(yaw) * spd; camera.position.z -= Math.sin(yaw) * spd; }
 }, 16);
+// ---------- التحديث النهائي الكامل لملف game.js ----------
+if (typeof rockMesh !== "undefined") {
+  rockMesh.geometry.dispose();
+  rockMesh.geometry = new THREE.SphereGeometry(0.14, 16, 12);
+  rockMesh.scale.set(1.2, 0.85, 1.0);
+  rockMesh.material = new THREE.MeshStandardMaterial({ color: 0x839192, roughness: 0.75 });
+  rockMesh.position.set(0.36, -0.32, -0.62);
+}
+
+window.enterSleepState = function() {
+  isSleeping = true;
+  document.getElementById("wakeScreen").style.display = "flex";
+  camera.position.set(0, getGroundHeightAt(0, 5) + 0.4, 5);
+  pitch = 1.25;
+  camera.rotation.set(pitch, yaw, 0.25, "YXZ");
+  selectSlot(0);
+};
+
+window.wakeUpPlayer = function() {
+  isSleeping = false;
+  document.getElementById("wakeScreen").style.display = "none";
+  pitch = 0;
+  camera.position.y = getGroundHeightAt(camera.position.x, camera.position.z) + 1.8;
+  camera.rotation.set(0, yaw, 0, "YXZ");
+  renderer.domElement.requestPointerLock();
+  say("🌅 استيقظت! تحرك الآن بـ WASD واضغط Tab للحقيبة.");
+};
+
+let draggedData = null;
+
+renderTribalsInventory = function() {
+  const invList = document.getElementById("invItemsList");
+  const craftList = document.getElementById("craftItemsList");
+  invList.innerHTML = "";
+  craftList.innerHTML = "";
+
+  [
+    { key: "wood", name: "🪵 خشب", count: resources.wood },
+    { key: "stone", name: "🪨 حجر", count: resources.stone },
+    { key: "leaves", name: "🍃 أوراق", count: resources.leaves },
+    { key: "fiber", name: "🧶 ألياف", count: resources.fiber }
+  ].forEach(r => {
+    if (r.count > 0) {
+      invList.innerHTML += `<div class="drag-item" draggable="true" ondragstart="draggedData={kind:'res',key:'${r.key}'}"><span>${r.name}: <b>${r.count}</b></span><small>اسحب للخارج ↖</small></div>`;
+    }
+  });
+
+  hotbarSlots.forEach((t, idx) => {
+    if (t) {
+      invList.innerHTML += `<div class="drag-item" draggable="true" ondragstart="draggedData={kind:'tool',idx:${idx}}"><span>${toolIcons[t]} ${toolNames[t]}</span><small>اسحب للخارج ↖</small></div>`;
+    }
+  });
+
+  if (!invList.innerHTML) invList.innerHTML = "<p style='color:#888; text-align:center;'>حقيبتك فارغة</p>";
+
+  [
+    { id: "axe", title: "🪓 فأس خشبي", cost: "3 خشب + 2 حجر" },
+    { id: "pickaxe", title: "⛏️ معول حجري", cost: "3 خشب + 3 حجر" },
+    { id: "sword", title: "🗡️ سيف حاد", cost: "2 خشب + 4 حجر" },
+    { id: "plan", title: "📜 مخطط البناء", cost: "5 خشب" }
+  ].forEach(rec => {
+    craftList.innerHTML += `<div class="craft-row"><div><b>${rec.title}</b><br><small style="color:#aaa;">${rec.cost}</small></div><button class="craft-btn" onclick="craftTribalsItem('${rec.id}')">اصنع</button></div>`;
+  });
+};
+
+window.handleDropOutside = function(e) {
+  e.preventDefault();
+  if (!draggedData) return;
+  if (draggedData.kind === "res") dropResource(draggedData.key);
+  else if (draggedData.kind === "tool") dropTool(draggedData.idx);
+  draggedData = null;
+};
+
+document.addEventListener("keydown", (e) => {
+  if (isSleeping) return;
+  if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+  if (e.code === "Tab") {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const bg = document.getElementById("invBackdrop");
+    if (bg.style.display === "block") {
+      bg.style.display = "none";
+      renderer.domElement.requestPointerLock();
+    } else {
+      document.exitPointerLock();
+      renderTribalsInventory();
+      bg.style.display = "block";
+    }
+  }
+}, true);
+
+const activeMoveKeys = { forward: false, backward: false, left: false, right: false };
+
+window.addEventListener("keydown", (e) => {
+  if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+  if (e.code === "KeyW" || e.code === "ArrowUp") activeMoveKeys.forward = true;
+  if (e.code === "KeyS" || e.code === "ArrowDown") activeMoveKeys.backward = true;
+  if (e.code === "KeyA" || e.code === "ArrowLeft") activeMoveKeys.left = true;
+  if (e.code === "KeyD" || e.code === "ArrowRight") activeMoveKeys.right = true;
+}, true);
+
+window.addEventListener("keyup", (e) => {
+  if (e.code === "KeyW" || e.code === "ArrowUp") activeMoveKeys.forward = false;
+  if (e.code === "KeyS" || e.code === "ArrowDown") activeMoveKeys.backward = false;
+  if (e.code === "KeyA" || e.code === "ArrowLeft") activeMoveKeys.left = false;
+  if (e.code === "KeyD" || e.code === "ArrowRight") activeMoveKeys.right = false;
+}, true);
+
+setInterval(() => {
+  if (isSleeping) return;
+  const spd = 0.22;
+  if (activeMoveKeys.forward) { camera.position.x -= Math.sin(yaw) * spd; camera.position.z -= Math.cos(yaw) * spd; }
+  if (activeMoveKeys.backward) { camera.position.x += Math.sin(yaw) * spd; camera.position.z += Math.cos(yaw) * spd; }
+  if (activeMoveKeys.left) { camera.position.x -= Math.cos(yaw) * spd; camera.position.z += Math.sin(yaw) * spd; }
+  if (activeMoveKeys.right) { camera.position.x += Math.cos(yaw) * spd; camera.position.z -= Math.sin(yaw) * spd; }
+}, 16);
