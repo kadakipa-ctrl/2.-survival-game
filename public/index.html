@@ -31,23 +31,33 @@
     border-radius: 6px; border: 1px solid #e6c36a; background: #131f17; color: white;
   }
   #wakeScreen {
-    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.3);
     flex-direction: column; align-items: center; justify-content: center; z-index: 90; color: white;
   }
   #wakeBtn {
     padding: 16px 45px; font-size: 24px; font-weight: bold; border-radius: 12px;
-    border: 2px solid #e6c36a; background: rgba(25, 35, 28, 0.9); color: #e6c36a; cursor: pointer;
+    border: 2px solid #e6c36a; background: rgba(25, 35, 28, 0.92); color: #e6c36a; cursor: pointer;
+    box-shadow: 0 0 25px black;
+  }
+  #invBackdrop {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 55;
   }
   #tribalsInv {
-    display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    width: 720px; max-width: 94vw; height: 430px; background: rgba(18, 24, 28, 0.94);
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 720px; max-width: 94vw; height: 430px; background: rgba(18, 24, 28, 0.96);
     border: 2px solid #e6c36a; border-radius: 12px; z-index: 60; color: white; font-family: Tahoma, Arial, sans-serif;
+    display: flex; box-shadow: 0 15px 40px black;
   }
   .inv-half { width: 50%; height: 100%; padding: 16px; box-sizing: border-box; overflow-y: auto; direction: rtl; }
   .inv-left { border-right: 2px solid #34495e; }
-  .inv-title { font-size: 17px; color: #e6c36a; border-bottom: 1px solid #444; padding-bottom: 8px; margin-bottom: 12px; font-weight: bold; }
-  .inv-row { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.06); padding: 8px; border-radius: 6px; margin-bottom: 8px; }
-  .drop-btn { background: #c0392b; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; }
+  .inv-title { font-size: 16px; color: #e6c36a; border-bottom: 1px solid #444; padding-bottom: 8px; margin-bottom: 12px; font-weight: bold; }
+  .drag-item {
+    display: flex; justify-content: space-between; align-items: center;
+    background: rgba(255,255,255,0.08); border: 1px solid #555; padding: 10px 12px;
+    border-radius: 8px; margin-bottom: 8px; cursor: grab; user-select: none;
+  }
+  .drag-item:active { cursor: grabbing; background: rgba(230, 195, 106, 0.25); }
+  .craft-row { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.06); padding: 8px; border-radius: 6px; margin-bottom: 8px; }
   .craft-btn { background: #27ae60; color: white; border: none; padding: 6px 12px; border-radius: 5px; cursor: pointer; font-weight: bold; }
   #hpContainer { position: fixed; bottom: 85px; left: 50%; transform: translateX(-50%); width: 240px; height: 22px; background: rgba(0,0,0,0.6); border: 2px solid #fff; border-radius: 10px; overflow: hidden; z-index: 10; }
   #hpBar { width: 100%; height: 100%; background: #e74c3c; }
@@ -92,14 +102,25 @@
     <button class="menu-btn btn-settings" onclick="openMenuTab('mainMenuBox')">رجوع</button>
   </div>
 </div>
-<div id="wakeScreen"><p>أنت نائم على شاطئ KIOKA...</p><button id="wakeBtn" onclick="wakeUpPlayer()">👁️ استيقظ</button></div>
-<div id="tribalsInv">
-  <div class="inv-half inv-left"><div class="inv-title">🎒 حقيبتك (رمي)</div><div id="invItemsList"></div></div>
-  <div class="inv-half"><div class="inv-title">🔨 الصناعة</div><div id="craftItemsList"></div></div>
+
+<div id="wakeScreen"><p style="font-size:20px; text-shadow:1px 1px 4px black;">أنت مستلقٍ على شاطئ KIOKA وتنظر للسماء...</p><button id="wakeBtn" onclick="wakeUpPlayer()">👁️ استيقظ</button></div>
+
+<div id="invBackdrop" ondragover="event.preventDefault()" ondrop="handleDropOutside(event)">
+  <div id="tribalsInv" ondragover="event.stopPropagation()" ondrop="event.stopPropagation()">
+    <div class="inv-half inv-left">
+      <div class="inv-title">🎒 حقيبتك (اسحب أي غرض للخارج لرميه)</div>
+      <div id="invItemsList"></div>
+    </div>
+    <div class="inv-half">
+      <div class="inv-title">🔨 الصناعة (Crafting)</div>
+      <div id="craftItemsList"></div>
+    </div>
+  </div>
 </div>
+
 <div id="hud">
   <div id="crosshair">+</div>
-  <div id="instructions">Tab للحقيبة والصناعة | E لالتقاط الأغراض | 1-5 للأدوات</div>
+  <div id="instructions">Tab للحقيبة والصناعة | اسحب للخارج للرمي | E للالتقاط | 1-5 للأدوات</div>
   <div id="hpContainer"><div id="hpBar"></div><div id="hpText">HP: 100 / 100</div></div>
   <div id="hotbar">
     <div class="slot selected" id="slot1"><span id="icon1">🪨</span><small>1</small></div>
@@ -120,6 +141,7 @@
 </div>
 <div id="buildProgressWrap"><div id="buildProgressBar"></div></div>
 <div id="chatBox"><div id="chatMessages"></div><input type="text" id="chatInput" placeholder="Enter للدردشة..."></div>
+
 <script>
   window.myPlayerName = localStorage.getItem("kioka_name") || "لاعب_" + Math.floor(Math.random()*900+100);
   window.mouseSensitivity = parseFloat(localStorage.getItem("kioka_sens") || "1.0");
@@ -128,10 +150,3 @@
   function openMenuTab(b) { ["mainMenuBox","loginBox","settingsBox"].forEach(i => document.getElementById(i).style.display = (i===b)?"block":"none"); }
   function saveAccount() { const u = document.getElementById("loginUser").value.trim(); if(u){ window.myPlayerName=u; localStorage.setItem("kioka_name",u); document.getElementById("welcomeTag").innerText="مرحباً يا: "+u; } openMenuTab("mainMenuBox"); }
   function applySettings() { window.mouseSensitivity = parseFloat(document.getElementById("mouseSens").value); if(window.setGraphicsQuality) window.setGraphicsQuality(document.getElementById("gfxQuality").value); openMenuTab("mainMenuBox"); }
-  function startGameNow() { document.getElementById("startScreen").style.display="none"; if(window.enterSleepState) window.enterSleepState(); }
-</script>
-<script src="/socket.io/socket.io.js"></script>
-<script src="/three/three.min.js"></script>
-<script src="game.js"></script>
-</body>
-</html>
