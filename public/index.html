@@ -53,42 +53,19 @@
   </div>
 </div>
 
-<script src="/socket.io/socket.io.js"></script>
 <script>
   window.myPlayerName = "لاعب";
   function startGameNow() {
     const inp = document.getElementById("playerNameInput");
-    if (inp && inp.value.trim()) {
-      window.myPlayerName = inp.value.trim();
-    }
+    if (inp && inp.value.trim()) window.myPlayerName = inp.value.trim();
     document.getElementById("startScreen").style.display = "none";
     const canvas = document.querySelector("canvas");
     if (canvas) canvas.requestPointerLock();
   }
-
-  // نظام تحميل ذكي يجرب 3 سيرفرات مختلفة للمحرك لضمان عمل اللعبة 100%
-  const cdns = [
-    "https://unpkg.com",
-    "https://cloudflare.com",
-    "https://jsdelivr.net"
-  ];
-
-  function loadEngine(index) {
-    if (index >= cdns.length) {
-      alert("تعذر تحميل محرك اللعبة من الإنترنت. تأكد من اتصالك بالشبكة!");
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = cdns[index];
-    script.onload = () => {
-      const gameScript = document.createElement("script");
-      gameScript.src = "game.js";
-      document.body.appendChild(gameScript);
-    };
-    script.onerror = () => loadEngine(index + 1);
-    document.body.appendChild(script);
-  }
-  loadEngine(0);
 </script>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/three/three.min.js"></script>
+<script src="game.js"></script>
 </body>
 </html>
