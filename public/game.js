@@ -576,3 +576,234 @@ if (typeof io !== "undefined") {
     });
   }, 50);
 }
+// ---------- نظام مخطط البناء الاحترافي (ورقة المخطط + الدائرة + التلاصق + الضغط المستمر) ----------
+let holdingPlan = false;
+let currentBlueprint = "foundation";
+let isHoldingBuild = false;
+let buildProgress = 0;
+const placedStructures = []; // حفظ أماكن القطع للتلاصق الذكي
+
+// مجسم ورقة المخطط في يد اللاعب
+const planPaper = new THREE.Group();
+const paperSheet = new THREE.Mesh(
+  new THREE.BoxGeometry(0.45, 0.02, 0.35),
+  new THREE.MeshStandardMaterial({ color: 0x2980b9, emissive: 0x154360 })
+);
+const paperLine = new THREE.Mesh(
+  new THREE.BoxGeometry(0.32, 0.025, 0.22),
+  new THREE.MeshBasicMaterial({ color: 0x85c1e9, wireframe: true })
+);
+planPaper.add(paperSheet, paperLine);
+planPaper.position.set(0.45, -0.35, -0.7);
+planPaper.rotation.set(0.4, -0.3, 0.2);
+planPaper.visible = false;
+camera.add(planPaper);
+
+// دالة إنشاء مجسم القطعة (للمعاينة الشفافة وللبناء الحقيقي)
+function createPieceGeometry(type, isGhost) {
+  const mat = isGhost
+    ? new THREE.MeshBasicMaterial({ color: 0x3498db, transparent: true, opacity: 0.48 })
+    : mats.wood;
+  const group = new THREE.Group();
+
+  if (type === "foundation") {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(4, 0.3, 4), mat);
+    m.position.y = 0.15;
+    group.add(m);
+  } else if (type === "wall") {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 0.25), mat);
+    m.position.y = 1.5;
+    group.add(m);
+  } else if (type === "window") {
+    const bottom = new THREE.Mesh(new THREE.BoxGeometry(4, 1.0, 0.25), mat); bottom.position.y = 0.5;
+    const top = new THREE.Mesh(new THREE.BoxGeometry(4, 0.8, 0.25), mat); top.position.y = 2.6;
+    const left = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 0.25), mat); left.position.set(-1.4, 1.6, 0);
+    const right = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 0.25), mat); right.position.set(1.4, 1.6, 0);
+    group.add(bottom, top, left, right);
+  } else if (type === "door") {
+    const left = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3, 0.25), mat); left.position.set(-1.4, 1.5, 0);
+    const right = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3, 0.25), mat); right.position.set(1.4, 1.5, 0);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, 0.25), mat); top.position.set(0, 2.65, 0);
+    group.add(left, right, top);
+  } else if (type === "roof") {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.25, 4.1), mat);
+    m.position.y = 3.05;
+    group.add(m);
+  }
+  return group;
+}
+
+// مجسم المعاينة الشفافة (Ghost)
+let ghostMesh = createPieceGeometry("foundation", true);
+ghostMesh.visible = false;
+scene.add(ghostMesh);
+
+function updateGhostMesh() {
+  scene.remove(ghostMesh);
+  ghostMesh = createPieceGeometry(currentBlueprint, true);
+  ghostMesh.visible = holdingPlan;
+  scene.add(ghostMesh);
+}
+
+// تفعيل أو إلغاء المخطط (زر 6 أو G)
+function equipPlan() {
+  holdingPlan = true;
+  hand.visible = false;
+  planPaper.visible = true;
+  ghostMesh.visible = true;
+  document.querySelectorAll(".slot").forEach(s => s.classList.remove("selected"));
+  document.getElementById("planSlot").classList.add("selected");
+  say("📜 مخطط البناء: زر الفأرة الأيمن للقائمة | اضغط باستمرار على الأيسر للبناء");
+}
+
+function unequipPlan() {
+  holdingPlan = false;
+  hand.visible = true;
+  planPaper.visible = false;
+  ghostMesh.visible = false;
+  isHoldingBuild = false;
+  buildProgress = 0;
+  document.getElementById("buildProgressWrap").style.display = "none";
+}
+
+document.addEventListener("keydown", (e) => {
+  const k = e.key.toLowerCase();
+  if (k === "6" || k === "g") equipPlan();
+  else if (["1", "2", "3", "4"].includes(k)) unequipPlan();
+});
+document.getElementById("planSlot").onclick = equipPlan;
+
+// فتح عجلة البناء الدائرية بزر الفأرة الأيمن
+window.addEventListener("contextmenu", (e) => {
+  if (holdingPlan) {
+    e.preventDefault();
+    const wheel = document.getElementById("buildWheel");
+    if (wheel.style.display === "block") {
+      wheel.style.display = "none";
+      renderer.domElement.requestPointerLock();
+    } else {
+      document.exitPointerLock();
+      wheel.style.display = "block";
+    }
+  }
+});
+
+window.selectBlueprint = function(type) {
+  currentBlueprint = type;
+  updateGhostMesh();
+  document.getElementById("buildWheel").style.display = "none";
+  renderer.domElement.requestPointerLock();
+};
+
+// حساب موقع التلاصق الذكي (Snapping) مع القطع المجاورة
+function getSnappedTransform() {
+  const rawX = camera.position.x - Math.sin(yaw) * 4.5;
+  const rawZ = camera.position.z - Math.cos(yaw) * 4.5;
+  const snapAngle = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2);
+
+  let bestX = rawX, bestZ = rawZ, bestY = getGroundHeightAt(rawX, rawZ), bestRot = snapAngle;
+  let minDist = 3.2; // مسافة الجذب للتلاصق
+
+  for (const s of placedStructures) {
+    if (currentBlueprint === "foundation" && s.type === "foundation") {
+      const offsets = [[4, 0], [-4, 0], [0, 4], [0, -4]];
+      for (const [ox, oz] of offsets) {
+        const cx = s.x + ox, cz = s.z + oz;
+        const d = Math.hypot(rawX - cx, rawZ - cz);
+        if (d < minDist) { minDist = d; bestX = cx; bestZ = cz; bestY = s.y; bestRot = 0; }
+      }
+    } else if (["wall", "window", "door"].includes(currentBlueprint) && s.type === "foundation") {
+      const edges = [
+        { x: s.x, z: s.z - 2, r: 0 },
+        { x: s.x, z: s.z + 2, r: 0 },
+        { x: s.x - 2, z: s.z, r: Math.PI / 2 },
+        { x: s.x + 2, z: s.z, r: Math.PI / 2 }
+      ];
+      for (const ed of edges) {
+        const d = Math.hypot(rawX - ed.x, rawZ - ed.z);
+        if (d < minDist) { minDist = d; bestX = ed.x; bestZ = ed.z; bestY = s.y; bestRot = ed.r; }
+      }
+    } else if (currentBlueprint === "roof" && (s.type === "foundation" || ["wall", "window", "door"].includes(s.type))) {
+      const cx = s.x, cz = s.z;
+      const d = Math.hypot(rawX - cx, rawZ - cz);
+      if (d < 3.5) { minDist = d; bestX = cx; bestZ = cz; bestY = s.y; bestRot = 0; }
+    }
+  }
+  return { x: bestX, y: bestY, z: bestZ, rotY: bestRot };
+}
+
+// تحديث دالة بناء القطع لدعم النافذة والباب والتصادم الدقيق
+spawnBuildingMesh = function(type, x, y, z, rotY) {
+  const obj = createPieceGeometry(type, false);
+  obj.position.set(x, y, z);
+  obj.rotation.y = rotY;
+  scene.add(obj);
+  placedStructures.push({ type, x, y, z, rotY });
+
+  // تصادم دقيق: الجدار والنافذة يمنعان المرور، والباب يسمح بالمرور من المنتصف
+  if (type === "wall" || type === "window") {
+    const cos = Math.cos(rotY), sin = Math.sin(rotY);
+    [-1.2, 0, 1.2].forEach(offset => {
+      colliders.push({ x: x + offset * cos, z: z - offset * sin, r: 0.75, obj: obj });
+    });
+  } else if (type === "door") {
+    const cos = Math.cos(rotY), sin = Math.sin(rotY);
+    [-1.4, 1.4].forEach(offset => {
+      colliders.push({ x: x + offset * cos, z: z - offset * sin, r: 0.65, obj: obj });
+    });
+  }
+};
+
+// التحكم بالضغط المستمر على زر الفأرة الأيسر للبناء
+renderer.domElement.addEventListener("mousedown", (e) => {
+  if (e.button === 0 && holdingPlan && document.pointerLockElement === renderer.domElement) {
+    isHoldingBuild = true;
+  }
+});
+window.addEventListener("mouseup", (e) => {
+  if (e.button === 0) {
+    isHoldingBuild = false;
+    buildProgress = 0;
+    document.getElementById("buildProgressWrap").style.display = "none";
+  }
+});
+
+// منع الضرب العشوائي أثناء حمل مخطط البناء
+const prevGatherFn = gather;
+gather = function() {
+  if (holdingPlan) return;
+  prevGatherFn();
+};
+
+// تحديث المعاينة الشفافة وشريط البناء في كل إطار
+const prevAnimatePlan = animate;
+animate = function() {
+  if (holdingPlan) {
+    const t = getSnappedTransform();
+    ghostMesh.position.set(t.x, t.y, t.z);
+    ghostMesh.rotation.y = t.rotY;
+
+    if (isHoldingBuild) {
+      if (resources.wood < 4) {
+        say("❌ تحتاج 4 خشب للبناء!");
+        isHoldingBuild = false;
+      } else {
+        document.getElementById("buildProgressWrap").style.display = "block";
+        buildProgress += 1.6; // سرعة ملء شريط البناء
+        document.getElementById("buildProgressBar").style.width = Math.min(100, buildProgress) + "%";
+        if (buildProgress >= 100) {
+          resources.wood -= 4;
+          updateUI();
+          spawnBuildingMesh(currentBlueprint, t.x, t.y, t.z, t.rotY);
+          if (typeof io !== "undefined") {
+            io().emit("buildObject", { type: currentBlueprint, x: t.x, y: t.y, z: t.z, rotY: t.rotY });
+          }
+          say("✅ تم البناء بنجاح!");
+          buildProgress = 0;
+          document.getElementById("buildProgressWrap").style.display = "none";
+        }
+      }
+    }
+  }
+  prevAnimatePlan();
+};

@@ -31,7 +31,6 @@
   }
   #playBtn:hover { background: #45a049; transform: scale(1.03); }
 
-  /* شريط الصحة */
   #hpContainer {
     position: fixed; bottom: 85px; left: 50%; transform: translateX(-50%);
     width: 240px; height: 22px; background: rgba(0,0,0,0.6); border: 2px solid #fff; border-radius: 10px; overflow: hidden; z-index: 10;
@@ -39,10 +38,7 @@
   #hpBar { width: 100%; height: 100%; background: #e74c3c; transition: width 0.2s; }
   #hpText { position: absolute; inset: 0; color: white; font-size: 13px; font-weight: bold; text-align: center; line-height: 20px; text-shadow: 1px 1px 2px black; }
 
-  /* صندوق الدردشة */
-  #chatBox {
-    position: fixed; bottom: 20px; left: 20px; width: 280px; z-index: 20; font-family: Arial, sans-serif;
-  }
+  #chatBox { position: fixed; bottom: 20px; left: 20px; width: 280px; z-index: 20; font-family: Arial, sans-serif; }
   #chatMessages {
     height: 120px; overflow-y: auto; background: rgba(0,0,0,0.45); color: white; padding: 8px;
     border-radius: 8px 8px 0 0; font-size: 13px; text-align: right; direction: rtl;
@@ -51,6 +47,38 @@
     width: 100%; box-sizing: border-box; padding: 8px; border: none; border-radius: 0 0 8px 8px;
     background: rgba(20,30,20,0.85); color: white; outline: none; direction: rtl;
   }
+
+  /* عجلة البناء الدائرية مثل Tribals.io */
+  #buildWheel {
+    display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 300px; height: 300px; border-radius: 50%; background: rgba(15, 25, 35, 0.88);
+    border: 4px solid #3498db; box-shadow: 0 0 30px rgba(52, 152, 219, 0.6); z-index: 50;
+  }
+  .wheel-item {
+    position: absolute; width: 78px; height: 78px; border-radius: 50%; background: #1e2d3d;
+    border: 2px solid #5dade2; color: white; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; cursor: pointer; font-size: 12px; font-weight: bold;
+    transition: 0.15s; text-align: center;
+  }
+  .wheel-item:hover { background: #2980b9; transform: scale(1.12); }
+  .wheel-item span { font-size: 22px; margin-bottom: 2px; }
+  #w-foundation { top: 12px; left: 111px; }
+  #w-wall { top: 82px; right: 14px; }
+  #w-window { bottom: 32px; right: 42px; }
+  #w-door { bottom: 32px; left: 42px; }
+  #w-roof { top: 82px; left: 14px; }
+  #wheelCenter {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    color: #85c1e9; font-size: 13px; font-weight: bold; text-align: center; pointer-events: none;
+  }
+
+  /* شريط تقدم البناء عند الضغط المستمر */
+  #buildProgressWrap {
+    display: none; position: fixed; top: 56%; left: 50%; transform: translateX(-50%);
+    width: 180px; height: 12px; background: rgba(0,0,0,0.7); border: 2px solid #3498db;
+    border-radius: 8px; overflow: hidden; z-index: 30;
+  }
+  #buildProgressBar { width: 0%; height: 100%; background: #3498db; }
 </style>
 </head>
 <body>
@@ -64,7 +92,7 @@
 
 <div id="hud">
   <div id="crosshair">+</div>
-  <div id="instructions">WASD للحركة | اضغط Enter للدردشة | انقر للجمع أو القتال</div>
+  <div id="instructions">WASD للحركة | 6 لمخطط البناء (زر أيمن للقائمة وزر أيسر مستمر للبناء)</div>
   <div id="hpContainer">
     <div id="hpBar"></div>
     <div id="hpText">HP: 100 / 100</div>
@@ -75,8 +103,22 @@
     <div class="slot">🗡️<small>3</small></div>
     <div class="slot">🪵<small>4</small></div>
     <div class="slot">🎒<small>5</small></div>
+    <div class="slot" id="planSlot">📜<small>6</small></div>
   </div>
 </div>
+
+<!-- دائرة البناء -->
+<div id="buildWheel">
+  <div id="wheelCenter">اختر القطعة<br>(4 خشب)</div>
+  <div class="wheel-item" id="w-foundation" onclick="selectBlueprint('foundation')"><span>🟫</span>أرضية</div>
+  <div class="wheel-item" id="w-wall" onclick="selectBlueprint('wall')"><span>🧱</span>جدار</div>
+  <div class="wheel-item" id="w-window" onclick="selectBlueprint('window')"><span>🪟</span>نافذة</div>
+  <div class="wheel-item" id="w-door" onclick="selectBlueprint('door')"><span>🚪</span>باب</div>
+  <div class="wheel-item" id="w-roof" onclick="selectBlueprint('roof')"><span>⛺</span>سقف</div>
+</div>
+
+<!-- شريط البناء المستمر -->
+<div id="buildProgressWrap"><div id="buildProgressBar"></div></div>
 
 <div id="chatBox">
   <div id="chatMessages"></div>
