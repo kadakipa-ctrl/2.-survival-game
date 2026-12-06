@@ -807,3 +807,120 @@ animate = function() {
   }
   prevAnimatePlan();
 };
+// ---------- تحسين الجرافيك + الحركة بجميع اللغات + تلاصق الأسقف الذكي ----------
+
+// 1. تحسين جودة الجرافيك والظلال
+window.setGraphicsQuality = function(level) {
+  if (level === "high") {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+  } else if (level === "medium") {
+    renderer.setPixelRatio(1);
+    renderer.shadowMap.enabled = true;
+  } else {
+    renderer.setPixelRatio(0.8);
+    renderer.shadowMap.enabled = false;
+  }
+};
+window.setGraphicsQuality("high");
+
+// تحسين إضاءة وخامات العالم
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+if (mats && mats.wood) {
+  mats.wood.roughness = 0.65;
+  mats.wood.metalness = 0.05;
+}
+
+// 2. الحركة بالزر الفيزيائي (تعمل بالعربية والفرنسية والإنجليزية تلقائياً)
+const physKeys = {};
+document.addEventListener("keydown", (e) => {
+  if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+  physKeys[e.code] = true;
+  if (e.code === "Digit6" || e.code === "KeyG") equipPlan();
+  if (["Digit1", "Digit2", "Digit3", "Digit4"].includes(e.code)) unequipPlan();
+  if (e.code === "KeyR" && holdingPlan) {
+    // زر R للتبديل السريع بين قطع البناء أيضاً
+    const order = ["foundation", "wall", "window", "door", "roof"];
+    const next = order[(order.indexOf(currentBlueprint) + 1) % order.length];
+    selectBlueprint(next);
+    say("تم التبديل إلى: " + next);
+  }
+});
+document.addEventListener("keyup", (e) => { physKeys[e.code] = false; });
+
+// تعديل حساسية الفأرة حسب الإعدادات
+document.addEventListener("mousemove", (e) => {
+  if (document.pointerLockElement === renderer.domElement && window.mouseSensitivity) {
+    const extra = (window.mouseSensitivity - 1.0) * 0.0022;
+    yaw -= e.movementX * extra;
+    pitch -= e.movementY * extra;
+    pitch = Math.max(-1.4, Math.min(1.4, pitch));
+    camera.rotation.set(pitch, yaw, 0, "YXZ");
+  }
+});
+
+// 3. تطوير تلاصق الأسقف (يتلاصق فوق الجدران والأرضيات وبجانب الأسقف الأخرى)
+getSnappedTransform = function() {
+  const rawX = camera.position.x - Math.sin(yaw) * 4.5;
+  const rawZ = camera.position.z - Math.cos(yaw) * 4.5;
+  const snapAngle = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2);
+
+  let bestX = rawX, bestZ = rawZ, bestY = getGroundHeightAt(rawX, rawZ), bestRot = snapAngle;
+  let minDist = 3.5;
+
+  for (const s of placedStructures) {
+    if (currentBlueprint === "foundation" && s.type === "foundation") {
+      const offsets = [[4, 0], [-4, 0], [0, 4], [0, -4]];
+      for (const [ox, oz] of offsets) {
+        const cx = s.x + ox, cz = s.z + oz;
+        const d = Math.hypot(rawX - cx, rawZ - cz);
+        if (d < minDist) { minDist = d; bestX = cx; bestZ = cz; bestY = s.y; bestRot = 0; }
+      }
+    } else if (["wall", "window", "door"].includes(currentBlueprint) && s.type === "foundation") {
+      const edges = [
+        { x: s.x, z: s.z - 2, r: 0 },
+        { x: s.x, z: s.z + 2, r: 0 },
+        { x: s.x - 2, z: s.z, r: Math.PI / 2 },
+        { x: s.x + 2, z: s.z, r: Math.PI / 2 }
+      ];
+      for (const ed of edges) {
+        const d = Math.hypot(rawX - ed.x, rawZ - ed.z);
+        if (d < minDist) { minDist = d; bestX = ed.x; bestZ = ed.z; bestY = s.y; bestRot = ed.r; }
+      }
+    } else if (currentBlueprint === "roof") {
+      // تلاصق السقف فوق الأرضية أو الجدار مباشرة
+      if (s.type === "foundation") {
+        const d = Math.hypot(rawX - s.x, rawZ - s.z);
+        if (d < minDist) { minDist = d; bestX = s.x; bestZ = s.z; bestY = s.y; bestRot = 0; }
+      }
+      // تلاصق السقف بجانب سقف آخر مجاور (+4 أو -4)
+      if (s.type === "roof") {
+        const offsets = [[4, 0], [-4, 0], [0, 4], [0, -4]];
+        for (const [ox, oz] of offsets) {
+          const cx = s.x + ox, cz = s.z + oz;
+          const d = Math.hypot(rawX - cx, rawZ - cz);
+          if (d < minDist) { minDist = d; bestX = cx; bestZ = cz; bestY = s.y; bestRot = 0; }
+        }
+      }
+    }
+  }
+  return { x: bestX, y: bestY, z: bestZ, rotY: bestRot };
+};
+
+// تطبيق الحركة الفيزيائية المستقلة عن لغة لوحة المفاتيح
+const prevAnimateAllLang = animate;
+animate = function() {
+  if (document.activeElement && document.activeElement.tagName !== "INPUT") {
+    const moveSpd = 0.16;
+    if (physKeys["KeyW"] && !keys.w) { camera.position.x -= Math.sin(yaw) * moveSpd; camera.position.z -= Math.cos(yaw) * moveSpd; }
+    if (physKeys["KeyS"] && !keys.s) { camera.position.x += Math.sin(yaw) * moveSpd; camera.position.z += Math.cos(yaw) * moveSpd; }
+    if (physKeys["KeyA"] && !keys.a) { camera.position.x -= Math.cos(yaw) * moveSpd; camera.position.z += Math.sin(yaw) * moveSpd; }
+    if (physKeys["KeyD"] && !keys.d) { camera.position.x += Math.cos(yaw) * moveSpd; camera.position.z -= Math.sin(yaw) * moveSpd; }
+  }
+  prevAnimateAllLang();
+};
