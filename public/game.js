@@ -74,10 +74,13 @@ function renderInv() {
   });
 }
 window.craftItem = id => {
-  const cost = { axe:, pickaxe:, sword:, plan: [5, 0] }[id];
-  if (resources.wood < cost[0] || resources.stone < cost[1]) return;
+  let wNeed = 3, sNeed = 2;
+  if (id === "pickaxe") { wNeed = 3; sNeed = 3; }
+  else if (id === "sword") { wNeed = 2; sNeed = 4; }
+  else if (id === "plan") { wNeed = 5; sNeed = 0; }
+  if (resources.wood < wNeed || resources.stone < sNeed) return;
   const idx = slots.indexOf(null); if (idx === -1 || slots.includes(id)) return;
-  resources.wood -= cost[0]; resources.stone -= cost[1]; slots[idx] = id; selectSlot(idx); renderInv();
+  resources.wood -= wNeed; resources.stone -= sNeed; slots[idx] = id; selectSlot(idx); renderInv();
 };
 window.handleDropOutside = e => {
   e.preventDefault(); if (!dragData) return;
