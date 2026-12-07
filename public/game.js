@@ -232,7 +232,8 @@ function spawnBuild(type, x, y, z, rotY = 0, owner = "لاعب", id = null) {
     type, x, y, z, rotY,
     owner: owner || window.myPlayerName || "لاعب",
     hp: maxHp, maxHp, mesh,
-    locked: false, pinCode: null, isOpen: false,
+    locked: false, pinCode: null, unlockedBy: [], isOpen: false,
+    hasLockMesh: false,
     tcSlots: type === "tc" ? new Array(10).fill(null) : null
   };
 
@@ -265,6 +266,14 @@ function spawnBuild(type, x, y, z, rotY = 0, owner = "لاعب", id = null) {
   return st;
 }
 
+function attachLockVisual(st) {
+  if (!st || st.hasLockMesh) return;
+  st.hasLockMesh = true;
+  const lkMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.2), mats.metal);
+  lkMesh.position.set(st.type === "tc" ? 0 : 0.45, 1.45, st.type === "tc" ? 0.52 : 0.12);
+  st.mesh.add(lkMesh);
+}
+
 window.selectBlueprint = t => {
   curBp = t;
   scene.remove(ghost);
@@ -292,15 +301,27 @@ window.submitPinCode = () => {
   const val = document.getElementById("pinInput").value.trim();
   if (val.length !== 5) { document.getElementById("pinError").innerText = "يجب إدخال 5 أرقام بالضبط!"; return; }
   if (!pinTargetStruct) return;
+  const myName = window.myPlayerName || "لاعب";
+
   if (pinMode === "set") {
-    pinTargetStruct.locked = true; pinTargetStruct.pinCode = val;
-    const lkMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.2), mats.metal);
-    lkMesh.position.set(pinTargetStruct.type === "tc" ? 0 : 0.45, 1.45, pinTargetStruct.type === "tc" ? 0.52 : 0.12);
-    pinTargetStruct.mesh.add(lkMesh);
+    pinTargetStruct.locked = true;
+    pinTargetStruct.pinCode = val;
+    pinTargetStruct.unlockedBy = [myName];
+    attachLockVisual(pinTargetStruct);
+
+    if (socket) {
+      socket.emit("lockObject", {
+        id: pinTargetStruct.id,
+        pinCode: val,
+        unlockedBy: pinTargetStruct.unlockedBy
+      });
+    }
     closePinModal();
   } else {
     if (val === pinTargetStruct.pinCode) {
-      const st = pinTargetStruct; closePinModal();
+      const st = pinTargetStruct;
+      if (!st.unlockedBy.includes(myName)) st.unlockedBy.push(myName);
+      closePinModal();
       if (st.type === "tc") openTcBox(st);
       else if (st.type === "wooddoor") toggleDoorState(st);
     } else {
@@ -390,10 +411,35 @@ const socket = typeof io !== "undefined" ? io() : null, others = {};
 
 if (socket) {
   socket.on("initWorld", d => {
-    d.buildings.forEach(b => spawnBuild(b.type, b.x, b.y, b.z, b.rotY, b.owner, b.id));
+    d.buildings.forEach(b => {
+      const st = spawnBuild(b.type, b.x, b.y, b.z, b.rotY, b.owner, b.id);
+      if (b.locked) {
+        st.locked = true;
+        st.pinCode = b.pinCode;
+        st.unlockedBy = b.unlockedBy || [];
+        attachLockVisual(st);
+      }
+    });
     d.destroyedResources.forEach(id => { if (resourceMap[id]) { resourceMap[id].userData.alive = false; scene.remove(resourceMap[id]); } });
   });
-  socket.on("objectBuilt", b => spawnBuild(b.type, b.x, b.y, b.z, b.rotY, b.owner, b.id));
+  socket.on("objectBuilt", b => {
+    const st = spawnBuild(b.type, b.x, b.y, b.z, b.rotY, b.owner, b.id);
+    if (b.locked) {
+      st.locked = true;
+      st.pinCode = b.pinCode;
+      st.unlockedBy = b.unlockedBy || [];
+      attachLockVisual(st);
+    }
+  });
+  socket.on("objectLocked", data => {
+    const st = structs.find(s => s.id === data.id);
+    if (st) {
+      st.locked = true;
+      st.pinCode = data.pinCode;
+      st.unlockedBy = data.unlockedBy || [];
+      attachLockVisual(st);
+    }
+  });
   socket.on("resourceDestroyed", id => { if (resourceMap[id]) { resourceMap[id].userData.alive = false; scene.remove(resourceMap[id]); } });
   socket.on("playerMoved", d => {
     if (!others[d.id]) { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 0.45), new THREE.MeshStandardMaterial({ color: 0x2980b9 })); b.position.y = 0.8; g.add(b); scene.add(g); others[d.id] = g; }
@@ -433,9 +479,13 @@ window.addEventListener("keydown", e => {
   if (["Digit1","Digit2","Digit3","Digit4","Digit5"].includes(e.code)) selectSlot(Number(e.code.slice(5)) - 1);
   if (e.code === "Tab") { e.preventDefault(); const bg = document.getElementById("invBackdrop"); bg.style.display = bg.style.display === "block" ? "none" : "block"; if (bg.style.display === "block") { document.exitPointerLock(); renderInv(); } else renderer.domElement.requestPointerLock(); }
   if (e.code === "KeyE") {
+    const myName = window.myPlayerName || "لاعب";
     for (const s of structs) {
       if (s.hp > 0 && (s.type === "tc" || s.type === "wooddoor") && Math.hypot(camera.position.x - s.x, camera.position.z - s.z) < 3.5) {
-        if (s.locked) { openPinModal(s, "unlock"); return; }
+        if (s.locked && !s.unlockedBy.includes(myName)) {
+          openPinModal(s, "unlock");
+          return;
+        }
         if (s.type === "tc") openTcBox(s);
         else if (s.type === "wooddoor") toggleDoorState(s);
         return;
@@ -631,4 +681,3 @@ window.addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
-});
