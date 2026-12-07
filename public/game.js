@@ -1,7 +1,13 @@
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8db8d0); scene.fog = new THREE.FogExp2(0x8db8d0, 0.0035);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8db8d0);
+scene.fog = new THREE.FogExp2(0x8db8d0, 0.0035);
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1200);
-const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(innerWidth, innerHeight); document.body.appendChild(renderer.domElement);
-const sun = new THREE.DirectionalLight(0xfff5e0, 1.5); sun.position.set(80, 120, 50); scene.add(sun, new THREE.AmbientLight(0x8fa8c8, 0.75));
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+const sun = new THREE.DirectionalLight(0xfff5e0, 1.5);
+sun.position.set(80, 120, 50);
+scene.add(sun, new THREE.AmbientLight(0x8fa8c8, 0.75));
 
 const mats = {
   grass: new THREE.MeshStandardMaterial({ color: 0x3b7a38, roughness: 0.9 }),
@@ -16,7 +22,10 @@ const mats = {
   rope: new THREE.MeshStandardMaterial({ color: 0xc29b61, roughness: 0.9 })
 };
 
-const water = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), mats.water); water.rotation.x = -Math.PI / 2; water.position.y = -0.5; scene.add(water);
+const water = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), mats.water);
+water.rotation.x = -Math.PI / 2;
+water.position.y = -0.5;
+scene.add(water);
 
 const islands = [
   { x: 0, z: 0, r: 75, h: 2.2 },
@@ -30,33 +39,45 @@ function getGroundHeightAt(x, z) {
   for (const i of islands) {
     const d = Math.hypot(x - i.x, z - i.z);
     if (d <= i.r * 0.8) h = Math.max(h, i.h);
-    else if (d <= i.r * 1.1) { const t = 1 - (d - i.r * 0.8) / (i.r * 0.3); h = Math.max(h, -0.4 + (i.h + 0.4) * t); }
+    else if (d <= i.r * 1.1) {
+      const t = 1 - (d - i.r * 0.8) / (i.r * 0.3);
+      h = Math.max(h, -0.4 + (i.h + 0.4) * t);
+    }
   }
   return h;
 }
 
 islands.forEach((i, idx) => {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(i.r * 0.8, i.r, i.h + 1, 36), idx === 2 ? mats.dirt : mats.grass);
-  m.position.set(i.x, (i.h - 1) / 2, i.z); scene.add(m);
+  m.position.set(i.x, (i.h - 1) / 2, i.z);
+  scene.add(m);
   const b = new THREE.Mesh(new THREE.CylinderGeometry(i.r * 0.98, i.r * 1.12, 1.2, 36), mats.sand);
-  b.position.set(i.x, -0.4, i.z); scene.add(b);
+  b.position.set(i.x, -0.4, i.z);
+  scene.add(b);
 });
 
 const colliders = [], solidBoxes = [], resourceMap = {};
 function spawnSingleResource(rid, type, x, y, z) {
   if (type === "tree") {
     const g = new THREE.Group(), t = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 4, 8), mats.wood), c = new THREE.Mesh(new THREE.ConeGeometry(2.2, 4.5, 8), mats.leaves);
-    t.position.y = 2; c.position.y = 5.2; t.userData.target = c.userData.target = g; g.add(t, c); g.position.set(x, y, z);
-    g.userData = { type: "tree", hp: 150, alive: true, resId: rid, sx: x, sy: y, sz: z }; scene.add(g); resourceMap[rid] = g;
+    t.position.y = 2; c.position.y = 5.2;
+    t.userData.target = c.userData.target = g;
+    g.add(t, c); g.position.set(x, y, z);
+    g.userData = { type: "tree", hp: 150, alive: true, resId: rid, sx: x, sy: y, sz: z };
+    scene.add(g); resourceMap[rid] = g;
     colliders.push({ x, z, r: 0.85, obj: g });
   } else if (type === "rock") {
-    const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35, 0), mats.rock); rk.position.set(x, y + 0.7, z);
-    rk.userData = { type: "rock", hp: 150, alive: true, resId: rid, target: rk, sx: x, sy: y, sz: z }; scene.add(rk); resourceMap[rid] = rk;
+    const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35, 0), mats.rock);
+    rk.position.set(x, y + 0.7, z);
+    rk.userData = { type: "rock", hp: 150, alive: true, resId: rid, target: rk, sx: x, sy: y, sz: z };
+    scene.add(rk); resourceMap[rid] = rk;
     colliders.push({ x, z, r: 1.25, obj: rk });
   } else {
     const bush = new THREE.Mesh(new THREE.SphereGeometry(0.75, 8, 6), new THREE.MeshStandardMaterial({ color: 0x558b2f }));
-    bush.scale.set(1.2, 0.7, 1.2); bush.position.set(x, y + 0.3, z);
-    bush.userData = { type: "fiber", hp: 15, alive: true, resId: rid, target: bush, sx: x, sy: y, sz: z }; scene.add(bush); resourceMap[rid] = bush;
+    bush.scale.set(1.2, 0.7, 1.2);
+    bush.position.set(x, y + 0.3, z);
+    bush.userData = { type: "fiber", hp: 15, alive: true, resId: rid, target: bush, sx: x, sy: y, sz: z };
+    scene.add(bush); resourceMap[rid] = bush;
   }
 }
 
@@ -68,36 +89,54 @@ for (let i = 0; i < 110; i++) {
   spawnSingleResource("r" + i, rTypes[Math.floor(Math.random() * rTypes.length)], x, y, z);
 }
 
-const hand = new THREE.Group(); camera.add(hand); scene.add(camera);
-const rockM = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), mats.rock); rockM.scale.set(1.2, 0.85, 1); rockM.position.set(0.36, -0.32, -0.62);
+const hand = new THREE.Group();
+camera.add(hand);
+scene.add(camera);
+const rockM = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), mats.rock);
+rockM.scale.set(1.2, 0.85, 1);
+rockM.position.set(0.36, -0.32, -0.62);
 
 const axeM = new THREE.Group();
 const axeShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.65, 8), mats.wood);
-const axeBlade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.035), mats.metal); axeBlade.position.set(0.1, 0.24, 0);
-const axeWrap = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.065), mats.rope); axeWrap.position.set(0, 0.24, 0);
-axeM.add(axeShaft, axeBlade, axeWrap); axeM.position.set(0.42, -0.28, -0.68); axeM.rotation.set(0.35, -0.25, 0.2);
+const axeBlade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.035), mats.metal);
+axeBlade.position.set(0.1, 0.24, 0);
+const axeWrap = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.065), mats.rope);
+axeWrap.position.set(0, 0.24, 0);
+axeM.add(axeShaft, axeBlade, axeWrap);
+axeM.position.set(0.42, -0.28, -0.68);
+axeM.rotation.set(0.35, -0.25, 0.2);
 
 const pickM = new THREE.Group();
 const pickShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.65, 8), mats.wood);
-const pickHead = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.045), mats.metal); pickHead.position.set(0, 0.26, 0);
-pickM.add(pickShaft, pickHead); pickM.position.set(0.42, -0.28, -0.68); pickM.rotation.set(0.35, -0.25, 0.2);
+const pickHead = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.045), mats.metal);
+pickHead.position.set(0, 0.26, 0);
+pickM.add(pickShaft, pickHead);
+pickM.position.set(0.42, -0.28, -0.68);
+pickM.rotation.set(0.35, -0.25, 0.2);
 
 const swordM = new THREE.Group();
 const swHilt = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.04, 0.05), mats.wood);
-const swBlade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.72, 0.02), mats.metal); swBlade.position.y = 0.38;
-swordM.add(swHilt, swBlade); swordM.position.set(0.42, -0.32, -0.68); swordM.rotation.set(0.4, 0, -0.1);
+const swBlade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.72, 0.02), mats.metal);
+swBlade.position.y = 0.38;
+swordM.add(swHilt, swBlade);
+swordM.position.set(0.42, -0.32, -0.68);
+swordM.rotation.set(0.4, 0, -0.1);
 
-// مجسم القفل المعدني في اليد
 const lockHandM = new THREE.Group();
 const lkBody = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.08), mats.metal);
-const lkShackle = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 8, 16, Math.PI), mats.metal); lkShackle.position.y = 0.1;
-lockHandM.add(lkBody, lkShackle); lockHandM.position.set(0.38, -0.32, -0.62);
+const lkShackle = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 8, 16, Math.PI), mats.metal);
+lkShackle.position.y = 0.1;
+lockHandM.add(lkBody, lkShackle);
+lockHandM.position.set(0.38, -0.32, -0.62);
 
-const planM = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 0.32), new THREE.MeshStandardMaterial({ color: 0x2980b9 })); planM.position.set(0.42, -0.35, -0.68);
-const fistM = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.35), new THREE.MeshStandardMaterial({ color: 0xe0ac69 })); fistM.position.set(0.4, -0.35, -0.65);
+const planM = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 0.32), new THREE.MeshStandardMaterial({ color: 0x2980b9 }));
+planM.position.set(0.42, -0.35, -0.68);
+const fistM = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.35), new THREE.MeshStandardMaterial({ color: 0xe0ac69 }));
+fistM.position.set(0.4, -0.35, -0.65);
 
 const models = { rock: rockM, axe: axeM, pickaxe: pickM, sword: swordM, plan: planM, lock: lockHandM };
-Object.values(models).forEach(m => hand.add(m)); hand.add(fistM);
+Object.values(models).forEach(m => hand.add(m));
+hand.add(fistM);
 const barSlots = [{ id: "rock", qty: 1 }, null, null, null, null];
 const bagSlots = new Array(15).fill(null);
 let activeSlot = 0, holdingPlan = false, holdingLock = false, curBp = "foundation", isSleeping = true;
@@ -117,7 +156,8 @@ function removeItem(id, qty) {
   let rem = qty;
   for (const arr of [bagSlots, barSlots]) for (let i = 0; i < arr.length; i++) {
     if (arr[i] && arr[i].id === id) {
-      const tk = Math.min(arr[i].qty, rem); arr[i].qty -= tk; rem -= tk;
+      const tk = Math.min(arr[i].qty, rem);
+      arr[i].qty -= tk; rem -= tk;
       if (arr[i].qty <= 0) arr[i] = null;
       if (rem <= 0) { refreshUI(); return; }
     }
@@ -140,11 +180,15 @@ function refreshUI() {
 function selectSlot(idx, skipUI) {
   activeSlot = idx;
   if (!skipUI) for (let i = 0; i < 5; i++) document.getElementById("slot" + (i + 1)).classList.toggle("selected", i === idx);
-  Object.values(models).forEach(m => m.visible = false); fistM.visible = false;
+  Object.values(models).forEach(m => m.visible = false);
+  fistM.visible = false;
   const id = barSlots[idx]?.id;
-  holdingPlan = (id === "plan"); holdingLock = (id === "lock");
-  ghost.visible = holdingPlan; lockGhost.visible = false;
-  if (!id || !models[id]) fistM.visible = true; else models[id].visible = true;
+  holdingPlan = (id === "plan");
+  holdingLock = (id === "lock");
+  ghost.visible = holdingPlan;
+  lockGhost.visible = false;
+  if (!id || !models[id]) fistM.visible = true;
+  else models[id].visible = true;
 }
 
 const structs = [];
@@ -176,11 +220,63 @@ let ghost = makePiece("foundation", true); ghost.visible = false; scene.add(ghos
 const lockGhost = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.36), new THREE.MeshBasicMaterial({ color: 0x2ecc71, transparent: true, opacity: 0.65 }));
 lockGhost.visible = false; scene.add(lockGhost);
 
-window.selectBlueprint = t => { curBp = t; scene.remove(ghost); ghost = makePiece(t, true); ghost.visible = holdingPlan; scene.add(ghost); document.getElementById("buildWheel").style.display = "none"; renderer.domElement.requestPointerLock(); };
+function spawnBuild(type, x, y, z, rotY = 0, owner = "لاعب", id = null) {
+  const mesh = makePiece(type, false);
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = rotY;
+  scene.add(mesh);
+
+  const maxHp = maxHpMap[type] || 2000;
+  const st = {
+    id: id || ("b_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7)),
+    type, x, y, z, rotY,
+    owner: owner || window.myPlayerName || "لاعب",
+    hp: maxHp, maxHp, mesh,
+    locked: false, pinCode: null, isOpen: false,
+    tcSlots: type === "tc" ? new Array(10).fill(null) : null
+  };
+
+  mesh.traverse(child => { if (child.isMesh) child.userData.struct = st; });
+  if (mesh.userData.doorPivot) mesh.userData.pivot = mesh.userData.doorPivot;
+  structs.push(st);
+
+  const cos = Math.cos(rotY), sin = Math.sin(rotY);
+  function addBox(lx, ly, lz, w, h, d, isDoorPanel = false) {
+    const wx = x + lx * cos + lz * sin;
+    const wz = z - lx * sin + lz * cos;
+    const hw = (Math.abs(w * cos) + Math.abs(d * sin)) / 2;
+    const hd = (Math.abs(w * sin) + Math.abs(d * cos)) / 2;
+    solidBoxes.push({
+      minX: wx - hw, maxX: wx + hw,
+      minY: y + ly - h / 2, maxY: y + ly + h / 2,
+      minZ: wz - hd, maxZ: wz + hd,
+      st, isDoorPanel
+    });
+  }
+
+  if (type === "foundation") addBox(0, 0.25, 0, 4, 0.45, 4);
+  else if (type === "wall") addBox(0, 1.7, 0, 4, 3, 0.25);
+  else if (type === "window") { addBox(0, 0.7, 0, 4, 1, 0.25); addBox(0, 2.8, 0, 4, 0.8, 0.25); }
+  else if (type === "door") { addBox(-1.4, 1.7, 0, 1.2, 3, 0.25); addBox(1.4, 1.7, 0, 1.2, 3, 0.25); addBox(0, 2.95, 0, 1.6, 0.5, 0.25); }
+  else if (type === "wooddoor") addBox(0, 1.575, 0, 1.56, 2.25, 0.14, true);
+  else if (type === "roof") addBox(0, 3.25, 0, 4.1, 0.25, 4.1);
+  else if (type === "tc") addBox(0, 1.1, 0, 1.1, 1.8, 0.9);
+
+  return st;
+}
+
+window.selectBlueprint = t => {
+  curBp = t;
+  scene.remove(ghost);
+  ghost = makePiece(t, true);
+  ghost.visible = holdingPlan;
+  scene.add(ghost);
+  document.getElementById("buildWheel").style.display = "none";
+  renderer.domElement.requestPointerLock();
+};
 function getNearestTC(x, z) { for (const s of structs) if (s.type === "tc" && s.hp > 0 && Math.hypot(x - s.x, z - s.z) < 18) return s; return null; }
 function getTcUpkeepCount(tc) { let sum = 0; tc.tcSlots.forEach(s => { if (s && (s.id === "stone" || s.id === "wood")) sum += s.qty; }); return sum; }
 
-// نظام نافذة الرمز السري من 5 أرقام للقفل
 let pinTargetStruct = null, pinMode = "set";
 function openPinModal(st, mode) {
   pinTargetStruct = st; pinMode = mode;
@@ -218,7 +314,6 @@ function toggleDoorState(st) {
   if (st.mesh.userData.pivot) st.mesh.userData.pivot.rotation.y = st.isOpen ? Math.PI / 2 : 0;
 }
 
-// حقيبة التول بوكس ذات الـ 10 خانات
 let activeTC = null, dragSrc = null;
 function openTcBox(st) {
   activeTC = st; document.exitPointerLock();
@@ -294,7 +389,10 @@ const keys = { f: false, b: false, l: false, r: false }, ray = new THREE.Raycast
 const socket = typeof io !== "undefined" ? io() : null, others = {};
 
 if (socket) {
-  socket.on("initWorld", d => { d.buildings.forEach(b => spawnBuild(b.type, b.x, b.y, b.z, b.rotY, b.owner, b.id)); d.destroyedResources.forEach(id => { if (resourceMap[id]) { resourceMap[id].userData.alive = false; scene.remove(resourceMap[id]); } }); });
+  socket.on("initWorld", d => {
+    d.buildings.forEach(b => spawnBuild(b.type, b.x, b.y, b.z, b.rotY, b.owner, b.id));
+    d.destroyedResources.forEach(id => { if (resourceMap[id]) { resourceMap[id].userData.alive = false; scene.remove(resourceMap[id]); } });
+  });
   socket.on("objectBuilt", b => spawnBuild(b.type, b.x, b.y, b.z, b.rotY, b.owner, b.id));
   socket.on("resourceDestroyed", id => { if (resourceMap[id]) { resourceMap[id].userData.alive = false; scene.remove(resourceMap[id]); } });
   socket.on("playerMoved", d => {
@@ -353,7 +451,13 @@ window.addEventListener("keydown", e => {
 window.addEventListener("keyup", e => { if (e.code === "KeyW") keys.f = false; if (e.code === "KeyS") keys.b = false; if (e.code === "KeyA") keys.l = false; if (e.code === "KeyD") keys.r = false; });
 window.addEventListener("mousedown", e => {
   if (isSleeping) return;
-  if (e.button === 2 && holdingPlan) { e.preventDefault(); const w = document.getElementById("buildWheel"); w.style.display = w.style.display === "block" ? "none" : "block"; if (w.style.display === "block") document.exitPointerLock(); else renderer.domElement.requestPointerLock(); }
+  if (e.button === 2 && holdingPlan) {
+    e.preventDefault();
+    const w = document.getElementById("buildWheel");
+    w.style.display = w.style.display === "block" ? "none" : "block";
+    if (w.style.display === "block") document.exitPointerLock();
+    else renderer.domElement.requestPointerLock();
+  }
   if (e.button === 0 && document.pointerLockElement === renderer.domElement) {
     const curId = barSlots[activeSlot]?.id;
     if (holdingLock && lockGhost.visible && lockTarget) { holdLock = true; return; }
@@ -366,13 +470,13 @@ window.addEventListener("mousedown", e => {
       if (t && t.userData.alive) {
         const tp = t.userData.type;
         if (tp === "tree") {
-          if (curId === "axe") { t.userData.hp -= 5; addItem("wood", 4 + Math.floor(Math.random() * 4)); }
-          else if (curId === "rock") { t.userData.hp -= 3; addItem("wood", 3 + Math.floor(Math.random() * 2)); }
-          else if (curId !== "pickaxe") { t.userData.hp -= 1; addItem("wood", 1); }
+          if (curId === "axe") { t.userData.hp -= 15; addItem("wood", 10 + Math.floor(Math.random() * 6)); }
+          else if (curId === "rock") { t.userData.hp -= 8; addItem("wood", 6 + Math.floor(Math.random() * 4)); }
+          else { t.userData.hp -= 6; addItem("wood", 5 + Math.floor(Math.random() * 3)); }
         } else if (tp === "rock") {
-          if (curId === "pickaxe") { t.userData.hp -= 5; addItem("stone", 4 + Math.floor(Math.random() * 4)); }
-          else if (curId === "rock") { t.userData.hp -= 3; addItem("stone", 3 + Math.floor(Math.random() * 2)); }
-          else if (curId !== "axe") { t.userData.hp -= 1; addItem("stone", 1); }
+          if (curId === "pickaxe") { t.userData.hp -= 12; addItem("stone", 6 + Math.floor(Math.random() * 4)); }
+          else if (curId === "rock") { t.userData.hp -= 5; addItem("stone", 3 + Math.floor(Math.random() * 2)); }
+          else { t.userData.hp -= 2; addItem("stone", 2); }
         } else if (tp === "fiber") { t.userData.hp -= 5; addItem("string", 2); }
 
         if (t.userData.hp <= 0) {
@@ -386,7 +490,6 @@ window.addEventListener("mousedown", e => {
       if (st && st.hp > 0) {
         const dmg = (curId === "axe") ? 5 : 1;
         st.hp = Math.max(0, st.hp - dmg);
-        // حماية البيوت من الفأس واليد: يعود دمه فوراً إذا كان محمياً بتول بوكس (يحتاج لأسلحة قوية مستقبلاً)
         if (getNearestTC(st.x, st.z)) setTimeout(() => { if (st.hp > 0) st.hp = st.maxHp; }, 400);
         return;
       }
@@ -394,14 +497,21 @@ window.addEventListener("mousedown", e => {
   }
 });
 
-window.addEventListener("mouseup", () => { holdBuild = false; holdLock = false; prog = 0; document.getElementById("buildProgressWrap").style.display = "none"; });
+window.addEventListener("mouseup", () => {
+  holdBuild = false;
+  holdLock = false;
+  prog = 0;
+  document.getElementById("buildProgressWrap").style.display = "none";
+});
 window.addEventListener("contextmenu", e => { if (holdingPlan) e.preventDefault(); });
 renderer.domElement.addEventListener("click", () => { if (!isSleeping && document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock(); });
 document.addEventListener("mousemove", e => { if (!isSleeping && document.pointerLockElement === renderer.domElement) { const s = (window.mouseSensitivity || 1) * 0.0022; yaw -= e.movementX * s; pitch = Math.max(-1.4, Math.min(1.4, pitch - e.movementY * s)); camera.rotation.set(pitch, yaw, 0, "YXZ"); } });
 
 let prev = performance.now();
 function animate() {
-  requestAnimationFrame(animate); const now = performance.now(), dt = Math.min((now - prev) / 1000, 0.1); prev = now;
+  requestAnimationFrame(animate);
+  const now = performance.now(), dt = Math.min((now - prev) / 1000, 0.1);
+  prev = now;
   drops.forEach(d => d.m.rotation.y += 0.03);
   if (isSleeping) { renderer.render(scene, camera); return; }
 
@@ -411,10 +521,15 @@ function animate() {
   if (keys.l) { camera.position.x -= Math.cos(yaw) * spd; camera.position.z += Math.sin(yaw) * spd; }
   if (keys.r) { camera.position.x += Math.cos(yaw) * spd; camera.position.z -= Math.sin(yaw) * spd; }
 
-  velY -= 25 * dt; camera.position.y += velY * dt; const gy = getGroundHeightAt(camera.position.x, camera.position.z) + 1.8;
+  velY -= 25 * dt; camera.position.y += velY * dt;
+  const gy = getGroundHeightAt(camera.position.x, camera.position.z) + 1.8;
   if (camera.position.y <= gy) { camera.position.y = gy; velY = 0; canJump = true; }
 
-  for (const c of colliders) { if (c.obj && !c.obj.parent) continue; const dx = camera.position.x - c.x, dz = camera.position.z - c.z, d = Math.hypot(dx, dz); if (d < c.r && d > 0.001) { camera.position.x += (dx / d) * (c.r - d); camera.position.z += (dz / d) * (c.r - d); } }
+  for (const c of colliders) {
+    if (c.obj && !c.obj.parent) continue;
+    const dx = camera.position.x - c.x, dz = camera.position.z - c.z, d = Math.hypot(dx, dz);
+    if (d < c.r && d > 0.001) { camera.position.x += (dx / d) * (c.r - d); camera.position.z += (dz / d) * (c.r - d); }
+  }
   const fy = camera.position.y - 1.8, hy = camera.position.y + 0.15;
   for (const b of solidBoxes) {
     if ((b.st && b.st.hp <= 0) || (b.isDoorPanel && b.st.isOpen)) continue;
@@ -423,7 +538,10 @@ function animate() {
       if (hy >= b.minY && fy < b.minY && velY > 0) { camera.position.y = b.minY - 0.2; velY = 0; continue; }
       if (hy > b.minY + 0.15 && fy < b.maxY - 0.15) {
         const pl = (camera.position.x + 0.45) - b.minX, pr = b.maxX - (camera.position.x - 0.45), pf = (camera.position.z + 0.45) - b.minZ, pb = b.maxZ - (camera.position.z - 0.45), m = Math.min(pl, pr, pf, pb);
-        if (m === pl) camera.position.x = b.minX - 0.45; else if (m === pr) camera.position.x = b.maxX + 0.45; else if (m === pf) camera.position.z = b.minZ - 0.45; else camera.position.z = b.maxZ + 0.45;
+        if (m === pl) camera.position.x = b.minX - 0.45;
+        else if (m === pr) camera.position.x = b.maxX + 0.45;
+        else if (m === pf) camera.position.z = b.minZ - 0.45;
+        else camera.position.z = b.maxZ + 0.45;
       }
     }
   }
@@ -436,7 +554,6 @@ function animate() {
   if (foundSt) { hpBox.style.display = "block"; hpBox.innerText = `${itemNames[foundSt.type] || foundSt.type} | HP: ${foundSt.hp} / ${foundSt.maxHp} ${foundSt.locked ? "🔒" : ""}`; }
   else hpBox.style.display = "none";
 
-  // شبح القفل المرئي والتلاصق التلقائي مع الباب الخشبي أو التول بوكس
   lockGhost.visible = false; lockTarget = null;
   if (holdingLock) {
     for (const s of structs) {
@@ -467,19 +584,26 @@ function animate() {
       else if (curBp === "wooddoor" && s.type === "door") { const d = Math.hypot(rx - s.x, rz - s.z); if (d < md) { md = d; bx = s.x; bz = s.z; by = s.y; br = s.rotY; } }
     }
     ghost.position.set(bx, by, bz); ghost.rotation.y = br;
+    const ownerName = window.myPlayerName || "لاعب";
     const tc = getNearestTC(bx, bz);
-    const blocked = tc && tc.owner !== window.myPlayerName;
+    const blocked = tc && tc.owner !== ownerName;
     const canAfford = (curBp === "tc") ? (countItem("wood") >= 150 && countItem("stone") >= 20 && countItem("rope") >= 10) : (countItem("wood") >= 4);
 
     if (holdBuild && !blocked && canAfford) {
-      document.getElementById("buildProgressWrap").style.display = "block"; prog += 1.8; document.getElementById("buildProgressBar").style.width = Math.min(100, prog) + "%";
+      document.getElementById("buildProgressWrap").style.display = "block";
+      prog += 2.2;
+      document.getElementById("buildProgressBar").style.width = Math.min(100, prog) + "%";
       if (prog >= 100) {
         if (curBp === "tc") { removeItem("wood", 150); removeItem("stone", 20); removeItem("rope", 10); }
         else removeItem("wood", 4);
-        spawnBuild(curBp, bx, by, bz, br, window.myPlayerName);
-        if (socket) socket.emit("buildObject", { type: curBp, x: bx, y: by, z: bz, rotY: br, owner: window.myPlayerName });
-        prog = 0; document.getElementById("buildProgressWrap").style.display = "none";
+        const built = spawnBuild(curBp, bx, by, bz, br, ownerName);
+        if (socket) socket.emit("buildObject", { id: built.id, type: curBp, x: bx, y: by, z: bz, rotY: br, owner: ownerName });
+        prog = 0;
+        document.getElementById("buildProgressWrap").style.display = "none";
       }
+    } else if (!holdBuild) {
+      prog = 0;
+      document.getElementById("buildProgressWrap").style.display = "none";
     }
   }
 
@@ -490,6 +614,21 @@ function animate() {
 
   renderer.render(scene, camera);
 }
-refreshUI(); animate();
-setInterval(() => { if (socket && !isSleeping) socket.emit("playerMovement", { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw, name: window.myPlayerName }); }, 60);
-window.addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+refreshUI();
+animate();
+setInterval(() => {
+  if (socket && !isSleeping) {
+    socket.emit("playerMovement", {
+      x: camera.position.x,
+      y: camera.position.y,
+      z: camera.position.z,
+      yaw,
+      name: window.myPlayerName || "لاعب"
+    });
+  }
+}, 60);
+window.addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});

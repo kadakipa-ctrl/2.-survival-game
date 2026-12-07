@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ar">
 <head>
 <meta charset="UTF-8">
@@ -120,15 +120,39 @@
 <div id="chatBox"><div id="chatMessages"></div><input type="text" id="chatInput" placeholder="اضغط Enter للكتابة..."></div>
 
 <script>
-  window.myPlayerName=localStorage.getItem("kioka_name")||"لاعب_"+Math.floor(Math.random()*900+100);
-  window.mouseSensitivity=parseFloat(localStorage.getItem("kioka_sens")||"1.0");
-  document.getElementById("welcomeTag").innerText="مرحباً يا: "+window.myPlayerName;
-  document.getElementById("loginUser").value=window.myPlayerName;
-  function openMenuTab(b){["mainMenuBox","loginBox","settingsBox"].forEach(i=>document.getElementById(i).style.display=(i===b)?"block":"none");}
-  function saveAccount(){const u=document.getElementById("loginUser").value.trim();if(u){window.myPlayerName=u;localStorage.setItem("kioka_name",u);document.getElementById("welcomeTag").innerText="مرحباً يا: "+u;}openMenuTab("mainMenuBox");}
-  function applySettings(){window.mouseSensitivity=parseFloat(document.getElementById("mouseSens").value);if(window.setGraphicsQuality)window.setGraphicsQuality(document.getElementById("gfxQuality").value);openMenuTab("mainMenuBox");}
-  function startGameNow(){document.getElementById("startScreen").style.display="none";if(window.enterSleepState)window.enterSleepState();}
+  window.myPlayerName = localStorage.getItem("kioka_name") || ("لاعب_" + Math.floor(Math.random() * 900 + 100));
+  window.mouseSensitivity = parseFloat(localStorage.getItem("kioka_sens") || "1.0");
+  document.getElementById("welcomeTag").innerText = "مرحباً يا: " + window.myPlayerName;
+  document.getElementById("loginUser").value = window.myPlayerName;
+  document.getElementById("mouseSens").value = window.mouseSensitivity;
+
+  function openMenuTab(b) {
+    ["mainMenuBox", "loginBox", "settingsBox"].forEach(i => {
+      document.getElementById(i).style.display = (i === b) ? "block" : "none";
+    });
+  }
+  function saveAccount() {
+    const u = document.getElementById("loginUser").value.trim();
+    if (u) {
+      window.myPlayerName = u;
+      localStorage.setItem("kioka_name", u);
+      document.getElementById("welcomeTag").innerText = "مرحباً يا: " + u;
+    }
+    openMenuTab("mainMenuBox");
+  }
+  function applySettings() {
+    window.mouseSensitivity = parseFloat(document.getElementById("mouseSens").value);
+    localStorage.setItem("kioka_sens", String(window.mouseSensitivity));
+    if (window.setGraphicsQuality) window.setGraphicsQuality(document.getElementById("gfxQuality").value);
+    openMenuTab("mainMenuBox");
+  }
+  function startGameNow() {
+    document.getElementById("startScreen").style.display = "none";
+    if (window.enterSleepState) window.enterSleepState();
+  }
 </script>
-<script src="/socket.io/socket.io.js"></script><script src="/three/three.min.js"></script><script src="game.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/three/three.min.js"></script>
+<script src="game.js"></script>
 </body>
 </html>
