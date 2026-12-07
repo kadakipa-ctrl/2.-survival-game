@@ -10,13 +10,12 @@ app.use(express.static('public'));
 app.use('/three', express.static(__dirname + '/node_modules/three/build'));
 
 const players = {};
-const buildings = []; // حفظ جميع المباني والأقفال في العالم
-const destroyedResources = []; // حفظ الأشجار والصخور المقطوعة
+const buildings = [];
+const destroyedResources = [];
 
 io.on('connection', (socket) => {
     players[socket.id] = { x: 0, y: 2, z: 5, yaw: 0, name: "لاعب", hp: 100 };
 
-    // إرسال اللاعبين والمباني والأشجار المقطوعة للاعب الجديد
     socket.emit('initWorld', { players, buildings, destroyedResources });
     socket.broadcast.emit('newPlayer', { id: socket.id, player: players[socket.id] });
 
@@ -31,7 +30,6 @@ io.on('connection', (socket) => {
         }
     });
 
-    // مزامنة البناء
     socket.on('buildObject', (item) => {
         buildings.push({
             locked: false,
@@ -42,7 +40,6 @@ io.on('connection', (socket) => {
         socket.broadcast.emit('objectBuilt', item);
     });
 
-    // مزامنة القفل والرمز السري
     socket.on('lockObject', (data) => {
         const b = buildings.find(x => x.id === data.id);
         if (b) {
@@ -53,7 +50,6 @@ io.on('connection', (socket) => {
         socket.broadcast.emit('objectLocked', data);
     });
 
-    // مزامنة تقطيع الأشجار والصخور
     socket.on('destroyResource', (resId) => {
         if (!destroyedResources.includes(resId)) {
             destroyedResources.push(resId);
@@ -61,7 +57,6 @@ io.on('connection', (socket) => {
         }
     });
 
-    // نظام القتال (الضرب)
     socket.on('attackPlayer', (data) => {
         const target = players[data.targetId];
         if (target) {
@@ -75,7 +70,6 @@ io.on('connection', (socket) => {
         }
     });
 
-    // نظام الدردشة
     socket.on('chatMessage', (msg) => {
         const sender = players[socket.id]?.name || "لاعب";
         io.emit('newChat', { name: sender, text: msg });
