@@ -17,32 +17,33 @@
   #wakeScreen{display:none;position:fixed;inset:0;background:rgba(0,0,0,.3);flex-direction:column;align-items:center;justify-content:center;z-index:90;color:#fff}
   #wakeBtn{padding:15px 40px;font-size:22px;font-weight:bold;border-radius:12px;border:2px solid #e6c36a;background:#19231ce6;color:#e6c36a;cursor:pointer}
   #invBackdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:55}
-  #tribalsInv{position:fixed;top:48%;left:50%;transform:translate(-50%,-50%);width:760px;max-width:95vw;height:430px;background:#161d22f7;border:2px solid #e6c36a;border-radius:12px;z-index:60;color:#fff;display:flex;font-family:Tahoma,Arial;box-shadow:0 15px 40px #000}
+  #tribalsInv{position:fixed;top:46%;left:50%;transform:translate(-50%,-50%);width:760px;max-width:95vw;height:420px;background:#161d22f7;border:2px solid #e6c36a;border-radius:12px;z-index:60;color:#fff;display:flex;font-family:Tahoma,Arial;box-shadow:0 15px 40px #000}
   .inv-half{width:52%;height:100%;padding:16px;box-sizing:border-box;direction:rtl}
   .inv-right{width:48%;height:100%;padding:16px;box-sizing:border-box;overflow-y:auto;direction:rtl;border-right:2px solid #2c3e50}
   .inv-title{font-size:15px;color:#e6c36a;border-bottom:1px solid #444;padding-bottom:6px;margin-bottom:12px;font-weight:bold}
   #invGrid15{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}
+  #tcGrid10{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
   .inv-cell{aspect-ratio:1/1;background:#222d34;border:2px solid #455a64;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;cursor:grab;user-select:none}
   .inv-cell:hover{border-color:#e6c36a;background:#2c3a43}
   .inv-cell .c-icon{font-size:24px}.inv-cell .c-name{font-size:10px;color:#ccc;margin-top:2px}
   .inv-cell .c-qty{position:absolute;bottom:2px;right:5px;font-size:11px;font-weight:bold;color:#82e0aa}
   .craft-row{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.06);padding:8px;border-radius:6px;margin-bottom:7px;font-size:13px}
   .craft-btn{background:#27ae60;color:#fff;border:none;padding:6px 12px;border-radius:5px;cursor:pointer;font-weight:bold}
-  /* نافذة صيانة التول بوكس */
-  #tcModal{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:340px;background:#182228f7;border:2px solid #e6c36a;border-radius:12px;padding:18px;z-index:70;color:#fff;text-align:right;direction:rtl;font-family:Tahoma,Arial}
-  #targetHpBox{display:none;position:fixed;top:42%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);color:#f1c40f;padding:5px 14px;border-radius:8px;font-size:14px;font-weight:bold;z-index:15;pointer-events:none}
+  #tcModal{display:none;position:fixed;top:46%;left:50%;transform:translate(-50%,-50%);width:420px;max-width:94vw;background:#182228f7;border:2px solid #e6c36a;border-radius:12px;padding:18px;z-index:70;color:#fff;text-align:right;direction:rtl;font-family:Tahoma,Arial;box-shadow:0 15px 40px #000}
+  #targetHpBox{display:none;position:fixed;top:42%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#f1c40f;padding:5px 14px;border-radius:8px;font-size:14px;font-weight:bold;z-index:15;pointer-events:none}
   #hpContainer{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);width:240px;height:22px;background:rgba(0,0,0,.6);border:2px solid #fff;border-radius:10px;overflow:hidden;z-index:10}
   #hpBar{width:100%;height:100%;background:#e74c3c}#hpText{position:absolute;inset:0;color:#fff;font-size:13px;font-weight:bold;text-align:center;line-height:20px}
   #chatBox{position:fixed;bottom:20px;left:20px;width:280px;z-index:20}
   #chatMessages{height:110px;overflow-y:auto;background:rgba(0,0,0,.55);color:#fff;padding:8px;border-radius:8px 8px 0 0;font-size:13px;text-align:right;direction:rtl}
   #chatInput{width:100%;box-sizing:border-box;padding:8px;border:none;border-radius:0 0 8px 8px;background:#141e14e6;color:#fff;outline:none;direction:rtl}
-  #buildWheel{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:290px;height:290px;border-radius:50%;background:#0f1923e6;border:4px solid #3498db;z-index:50}
-  .wheel-item{position:absolute;width:74px;height:74px;border-radius:50%;background:#1e2d3d;border:2px solid #5dade2;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-size:12px;font-weight:bold}
-  .wheel-item span{font-size:20px}#w-foundation{top:10px;left:108px}#w-wall{top:80px;right:12px}#w-window{bottom:30px;right:40px}#w-door{bottom:30px;left:40px}#w-roof{top:80px;left:12px}
-  #wheelCenter{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#85c1e9;font-size:13px;font-weight:bold;text-align:center}
+  #buildWheel{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:310px;height:310px;border-radius:50%;background:#0f1923eb;border:4px solid #3498db;z-index:50}
+  .wheel-item{position:absolute;width:72px;height:72px;border-radius:50%;background:#1e2d3d;border:2px solid #5dade2;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-size:11px;font-weight:bold;text-align:center}
+  .wheel-item span{font-size:19px}
+  #w-foundation{top:10px;left:119px}#w-wall{top:55px;right:18px}#w-window{bottom:55px;right:18px}#w-door{bottom:10px;left:119px}#w-roof{bottom:55px;left:18px}#w-tc{top:55px;left:18px}
+  #wheelCenter{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#85c1e9;font-size:12px;font-weight:bold;text-align:center}
   #buildProgressWrap{display:none;position:fixed;top:56%;left:50%;transform:translateX(-50%);width:180px;height:12px;background:rgba(0,0,0,.7);border:2px solid #3498db;border-radius:8px;overflow:hidden;z-index:30}
   #buildProgressBar{width:0%;height:100%;background:#3498db}
-  #hotbar{z-index:65 !important}
+  #hotbar{z-index:75 !important}
   .slot .h-qty{position:absolute;bottom:2px;right:4px;font-size:11px;color:#82e0aa;font-weight:bold}
 </style>
 </head>
@@ -81,19 +82,20 @@
   </div>
 </div>
 
-<!-- نافذة صيانة التول بوكس (Tool Cupboard) -->
+<!-- نافذة التول بوكس (10 خانات للخشب والحجر فقط) -->
 <div id="tcModal">
-  <h3 style="margin:0 0 10px;color:#e6c36a">🧰 صندوق حماية البيت (Tool Cupboard)</h3>
-  <p id="tcOwnerText" style="font-size:13px;color:#82e0aa"></p>
-  <p id="tcStoneText" style="font-size:14px">الحجر المخزن للصيانة: <b>0</b> (يحمي البيت لأيام)</p>
-  <button class="menu-btn btn-play" onclick="depositTcStone()">➕ إيداع 20 حجر للصيانة</button>
+  <h3 style="margin:0 0 6px;color:#e6c36a">🧰 صندوق حماية البيت (10 خانات)</h3>
+  <p id="tcOwnerText" style="font-size:12px;color:#82e0aa;margin:0 0 6px"></p>
+  <p style="font-size:12px;color:#ccc;margin:0">اسحب <b>الحجر أو الخشب</b> فقط من شريطك السفلي إلى الخانات:</p>
+  <div id="tcGrid10"></div>
+  <p id="tcStoneText" style="font-size:13px;color:#f1c40f"></p>
   <button class="menu-btn btn-settings" onclick="closeTcModal()">إغلاق</button>
 </div>
 
 <div id="targetHpBox"></div>
 
 <div id="hud">
-  <div id="crosshair">+</div><div id="instructions">Tab للحقيبة | E للتفاعل/الالتقاط | Enter للدردشة | 1-5 للأدوات</div>
+  <div id="crosshair">+</div><div id="instructions">Tab للحقيبة | E للتول بوكس/الالتقاط | Enter للدردشة | 1-5 للأدوات</div>
   <div id="hpContainer"><div id="hpBar"></div><div id="hpText">HP: 100 / 100</div></div>
   <div id="hotbar">
     <div class="slot selected" id="slot1" ondragover="event.preventDefault()" ondrop="dropToSlot('bar',0)"><span id="icon1">🪨</span><span class="h-qty" id="qty1"></span><small>1</small></div>
@@ -110,6 +112,7 @@
   <div class="wheel-item" id="w-window" onclick="selectBlueprint('window')"><span>🪟</span>نافذة</div>
   <div class="wheel-item" id="w-door" onclick="selectBlueprint('door')"><span>🚪</span>باب</div>
   <div class="wheel-item" id="w-roof" onclick="selectBlueprint('roof')"><span>⛺</span>سقف</div>
+  <div class="wheel-item" id="w-tc" onclick="selectBlueprint('tc')"><span>🧰</span>تول بوكس</div>
 </div>
 <div id="buildProgressWrap"><div id="buildProgressBar"></div></div>
 <div id="chatBox"><div id="chatMessages"></div><input type="text" id="chatInput" placeholder="اضغط Enter للكتابة..."></div>

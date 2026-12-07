@@ -17,91 +17,94 @@ const mats = {
 
 const water = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), mats.water); water.rotation.x = -Math.PI / 2; water.position.y = -0.5; scene.add(water);
 
-// 4 جزر كبيرة بتضاريس عشبية وترابية مع تصادم كامل لكل جزيرة
+// 4 جزر كبيرة بتضاريس مستوية ومصمتة لمنع غوص المباني في العشب
 const islands = [
-  { x: 0, z: 0, r: 75, h: 2.5 },
-  { x: 135, z: -55, r: 65, h: 3.5 },
-  { x: -125, z: 75, r: 70, h: 3.0 },
-  { x: 40, z: 145, r: 60, h: 2.8 }
+  { x: 0, z: 0, r: 75, h: 2.2 },
+  { x: 135, z: -55, r: 65, h: 2.8 },
+  { x: -125, z: 75, r: 70, h: 2.5 },
+  { x: 40, z: 145, r: 60, h: 2.4 }
 ];
 
 function getGroundHeightAt(x, z) {
   let h = -2;
   for (const i of islands) {
     const d = Math.hypot(x - i.x, z - i.z);
-    if (d < i.r * 1.08) {
-      const ratio = Math.max(0, 1 - d / (i.r * 1.08));
-      h = Math.max(h, i.h * ratio + 0.4);
+    if (d <= i.r * 0.8) h = Math.max(h, i.h);
+    else if (d <= i.r * 1.1) {
+      const t = 1 - (d - i.r * 0.8) / (i.r * 0.3);
+      h = Math.max(h, -0.4 + (i.h + 0.4) * t);
     }
   }
   return h;
 }
 
 islands.forEach((i, idx) => {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(i.r * 0.78, i.r, i.h + 2, 36), idx === 2 ? mats.dirt : mats.grass);
-  m.position.set(i.x, (i.h - 2) / 2, i.z); scene.add(m);
-  const dirtRing = new THREE.Mesh(new THREE.CylinderGeometry(i.r * 0.9, i.r * 0.98, 1.6, 36), mats.dirt);
-  dirtRing.position.set(i.x, -0.15, i.z); scene.add(dirtRing);
-  const b = new THREE.Mesh(new THREE.CylinderGeometry(i.r * 1.0, i.r * 1.12, 1.2, 36), mats.sand);
-  b.position.set(i.x, -0.45, i.z); scene.add(b);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(i.r * 0.8, i.r, i.h + 1, 36), idx === 2 ? mats.dirt : mats.grass);
+  m.position.set(i.x, (i.h - 1) / 2, i.z); scene.add(m);
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(i.r * 0.98, i.r * 1.12, 1.2, 36), mats.sand);
+  b.position.set(i.x, -0.4, i.z); scene.add(b);
 });
 
-// الأشجار والصخور وشجيرات الخيوط والحبال
+// توزيع عشوائي للأشجار والصخور والأوراق/الخيوط + إعادة الظهور كل 3 دقائق (180000ms)
 const colliders = [], solidBoxes = [], resourceMap = {};
-for (let i = 0; i < 95; i++) {
-  const isl = islands[i % islands.length], a = Math.random() * 6.28, r = Math.random() * (isl.r * 0.72);
-  const x = isl.x + Math.cos(a) * r, z = isl.z + Math.sin(a) * r, y = getGroundHeightAt(x, z);
-  if (y < 0.3) continue; const rid = "r" + i;
-  if (i % 4 === 0 || i % 4 === 1) {
+function spawnSingleResource(rid, type, x, y, z) {
+  if (type === "tree") {
     const g = new THREE.Group(), t = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 4, 8), mats.wood), c = new THREE.Mesh(new THREE.ConeGeometry(2.2, 4.5, 8), mats.leaves);
     t.position.y = 2; c.position.y = 5.2; t.userData.target = c.userData.target = g; g.add(t, c); g.position.set(x, y, z);
-    g.userData = { type: "tree", hp: 5, alive: true, resId: rid }; scene.add(g); resourceMap[rid] = g; colliders.push({ x, z, r: 0.85, obj: g });
-  } else if (i % 4 === 2) {
+    g.userData = { type: "tree", hp: 150, alive: true, resId: rid, sx: x, sy: y, sz: z }; scene.add(g); resourceMap[rid] = g;
+    colliders.push({ x, z, r: 0.85, obj: g });
+  } else if (type === "rock") {
     const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(1.35, 0), mats.rock); rk.position.set(x, y + 0.7, z);
-    rk.userData = { type: "rock", hp: 5, alive: true, resId: rid, target: rk }; scene.add(rk); resourceMap[rid] = rk; colliders.push({ x, z, r: 1.25, obj: rk });
+    rk.userData = { type: "rock", hp: 150, alive: true, resId: rid, target: rk, sx: x, sy: y, sz: z }; scene.add(rk); resourceMap[rid] = rk;
+    colliders.push({ x, z, r: 1.25, obj: rk });
   } else {
-    // شجيرات الكتان لإنتاج الخيوط والحبال
     const bush = new THREE.Mesh(new THREE.SphereGeometry(0.75, 8, 6), new THREE.MeshStandardMaterial({ color: 0x558b2f }));
     bush.scale.set(1.2, 0.7, 1.2); bush.position.set(x, y + 0.3, z);
-    bush.userData = { type: "fiber", hp: 2, alive: true, resId: rid, target: bush }; scene.add(bush); resourceMap[rid] = bush;
+    bush.userData = { type: "fiber", hp: 15, alive: true, resId: rid, target: bush, sx: x, sy: y, sz: z }; scene.add(bush); resourceMap[rid] = bush;
   }
+}
+
+const rTypes = ["tree", "rock", "fiber"];
+for (let i = 0; i < 110; i++) {
+  const isl = islands[Math.floor(Math.random() * islands.length)];
+  const a = Math.random() * 6.28, r = Math.random() * (isl.r * 0.75);
+  const x = isl.x + Math.cos(a) * r, z = isl.z + Math.sin(a) * r, y = getGroundHeightAt(x, z);
+  if (y < 0.3) continue;
+  const rndType = rTypes[Math.floor(Math.random() * rTypes.length)];
+  spawnSingleResource("r" + i, rndType, x, y, z);
 }
 
 // مجسمات الأدوات المفصلة والواقعية في اليد
 const hand = new THREE.Group(); camera.add(hand); scene.add(camera);
 const rockM = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), mats.rock); rockM.scale.set(1.2, 0.85, 1); rockM.position.set(0.36, -0.32, -0.62);
 
-// فأس حقيقي مفصل (مقبض خشبي + رباط حبل + نصل فولاذي حاد)
 const axeM = new THREE.Group();
 const axeShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.65, 8), mats.wood);
 const axeBlade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.035), mats.metal); axeBlade.position.set(0.1, 0.24, 0);
 const axeWrap = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.065), mats.rope); axeWrap.position.set(0, 0.24, 0);
 axeM.add(axeShaft, axeBlade, axeWrap); axeM.position.set(0.42, -0.28, -0.68); axeM.rotation.set(0.35, -0.25, 0.2);
 
-// معول حقيقي مفصل
 const pickM = new THREE.Group();
 const pickShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.65, 8), mats.wood);
 const pickHead = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.045), mats.metal); pickHead.position.set(0, 0.26, 0);
 pickM.add(pickShaft, pickHead); pickM.position.set(0.42, -0.28, -0.68); pickM.rotation.set(0.35, -0.25, 0.2);
 
-// سيف معدني مفصل
 const swordM = new THREE.Group();
 const swHilt = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.04, 0.05), mats.wood);
 const swBlade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.72, 0.02), mats.metal); swBlade.position.y = 0.38;
 swordM.add(swHilt, swBlade); swordM.position.set(0.42, -0.32, -0.68); swordM.rotation.set(0.4, 0, -0.1);
 
 const planM = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 0.32), new THREE.MeshStandardMaterial({ color: 0x2980b9 })); planM.position.set(0.42, -0.35, -0.68);
-const tcHandM = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), mats.wood); tcHandM.position.set(0.42, -0.35, -0.68);
 const fistM = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.35), new THREE.MeshStandardMaterial({ color: 0xe0ac69 })); fistM.position.set(0.4, -0.35, -0.65);
 
-const models = { rock: rockM, axe: axeM, pickaxe: pickM, sword: swordM, plan: planM, tc: tcHandM };
+const models = { rock: rockM, axe: axeM, pickaxe: pickM, sword: swordM, plan: planM };
 Object.values(models).forEach(m => hand.add(m)); hand.add(fistM);
 const barSlots = [{ id: "rock", qty: 1 }, null, null, null, null];
 const bagSlots = new Array(15).fill(null);
 let activeSlot = 0, holdingPlan = false, curBp = "foundation", isSleeping = true;
 const icons = { rock: "🪨", axe: "🪓", pickaxe: "⛏️", sword: "🗡️", plan: "📜", wood: "🪵", stone: "🪨", rope: "🪢", string: "🧵", tc: "🧰", lock: "🔒" };
-const itemNames = { rock: "حجر", axe: "فأس", pickaxe: "معول", sword: "سيف", plan: "مخطط", wood: "خشب", stone: "حجر", rope: "حبال", string: "خيط", tc: "تول بوكس", lock: "قفل" };
-const toolList = ["rock", "axe", "pickaxe", "sword", "plan", "tc", "lock"];
+const itemNames = { rock: "حجر", axe: "فأس", pickaxe: "معول", sword: "سيف", plan: "مخطط", wood: "خشب", stone: "حجر", rope: "حبال", string: "خيط", tc: "تول بوكس", lock: "قفل", foundation: "أرضية", wall: "جدار", window: "نافذة", door: "باب", roof: "سقف" };
+const toolList = ["rock", "axe", "pickaxe", "sword", "plan", "lock"];
 
 function countItem(id) { let t = 0; [...barSlots, ...bagSlots].forEach(s => { if (s && s.id === id) t += s.qty; }); return t; }
 function addItem(id, qty) {
@@ -132,6 +135,7 @@ function refreshUI() {
   }
   selectSlot(activeSlot, true);
   if (document.getElementById("invBackdrop").style.display === "block") renderInv();
+  if (document.getElementById("tcModal").style.display === "block") renderTC();
 }
 
 function selectSlot(idx, skipUI) {
@@ -143,58 +147,56 @@ function selectSlot(idx, skipUI) {
   if (!id || !models[id]) fistM.visible = true; else models[id].visible = true;
 }
 
-// المباني مع نظام الصحة (5000 / 3000 / 2000) والتول بوكس والأقفال
 const structs = [];
 const maxHpMap = { foundation: 5000, wall: 5000, window: 5000, door: 5000, roof: 2000, tc: 3000 };
 
 function makePiece(type, isGhost) {
   const mat = isGhost ? new THREE.MeshBasicMaterial({ color: 0x3498db, transparent: true, opacity: 0.45 }) : mats.wood, g = new THREE.Group();
-  if (type === "foundation") { const m = new THREE.Mesh(new THREE.BoxGeometry(4, 0.3, 4), mat); m.position.y = 0.15; g.add(m); }
-  else if (type === "wall") { const m = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 0.25), mat); m.position.y = 1.5; g.add(m); }
-  else if (type === "window") { const b = new THREE.Mesh(new THREE.BoxGeometry(4, 1, 0.25), mat); b.position.y = 0.5; const t = new THREE.Mesh(new THREE.BoxGeometry(4, 0.8, 0.25), mat); t.position.y = 2.6; g.add(b, t); }
-  else if (type === "door") { const l = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3, 0.25), mat); l.position.set(-1.4, 1.5, 0); const r = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3, 0.25), mat); r.position.set(1.4, 1.5, 0); g.add(l, r); }
-  else if (type === "roof") { const m = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.25, 4.1), mat); m.position.y = 3.05; g.add(m); }
+  if (type === "foundation") { const m = new THREE.Mesh(new THREE.BoxGeometry(4, 0.45, 4), mat); m.position.y = 0.25; g.add(m); }
+  else if (type === "wall") { const m = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 0.25), mat); m.position.y = 1.7; g.add(m); }
+  else if (type === "window") { const b = new THREE.Mesh(new THREE.BoxGeometry(4, 1, 0.25), mat); b.position.y = 0.7; const t = new THREE.Mesh(new THREE.BoxGeometry(4, 0.8, 0.25), mat); t.position.y = 2.8; g.add(b, t); }
+  else if (type === "door") { const l = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3, 0.25), mat); l.position.set(-1.4, 1.7, 0); const r = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3, 0.25), mat); r.position.set(1.4, 1.7, 0); g.add(l, r); }
+  else if (type === "roof") { const m = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.25, 4.1), mat); m.position.y = 3.25; g.add(m); }
   else if (type === "tc") {
-    const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.8, 0.9), mats.wood); box.position.y = 0.9;
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.6, 0.08), mats.metal); door.position.set(0, 0.9, 0.45);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.8, 0.9), mats.wood); box.position.y = 1.1;
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.6, 0.08), mats.metal); door.position.set(0, 1.1, 0.45);
     g.add(box, door);
   }
   return g;
 }
-
 let ghost = makePiece("foundation", true); ghost.visible = false; scene.add(ghost);
 window.selectBlueprint = t => { curBp = t; scene.remove(ghost); ghost = makePiece(t, true); ghost.visible = holdingPlan; scene.add(ghost); document.getElementById("buildWheel").style.display = "none"; renderer.domElement.requestPointerLock(); };
 
 function spawnBuild(type, x, y, z, rotY, ownerName, idOverride) {
   const o = makePiece(type, false); o.position.set(x, y, z); o.rotation.y = rotY; scene.add(o);
-  const st = { id: idOverride || ("b_" + Date.now() + Math.random()), type, x, y, z, rotY, hp: maxHpMap[type] || 5000, maxHp: maxHpMap[type] || 5000, owner: ownerName || window.myPlayerName, stoneUpkeep: 0, locked: false, mesh: o };
+  const st = { id: idOverride || ("b_" + Date.now() + Math.random()), type, x, y, z, rotY, hp: maxHpMap[type] || 5000, maxHp: maxHpMap[type] || 5000, owner: ownerName || window.myPlayerName, tcSlots: new Array(10).fill(null), lastHit: 0, locked: false, mesh: o };
   o.traverse(ch => { if (ch.isMesh) ch.userData.struct = st; });
   structs.push(st);
   const c = Math.abs(Math.cos(rotY));
-  if (type === "foundation") solidBoxes.push({ minX: x - 2, maxX: x + 2, minY: y - 0.5, maxY: y + 0.35, minZ: z - 2, maxZ: z + 2, st });
-  else if (type === "roof") solidBoxes.push({ minX: x - 2.05, maxX: x + 2.05, minY: y + 2.85, maxY: y + 3.25, minZ: z - 2.05, maxZ: z + 2.05, st });
-  else if (type === "wall" || type === "window") { const hx = c > 0.5 ? 2.05 : 0.35, hz = c > 0.5 ? 0.35 : 2.05; solidBoxes.push({ minX: x - hx, maxX: x + hx, minY: y, maxY: y + 3.1, minZ: z - hz, maxZ: z + hz, st }); }
-  else if (type === "door") { [-1.4, 1.4].forEach(off => { const px = x + off * Math.cos(rotY), pz = z - off * Math.sin(rotY); solidBoxes.push({ minX: px - 0.5, maxX: px + 0.5, minY: y, maxY: y + 3.1, minZ: pz - 0.5, maxZ: pz + 0.5, st }); }); }
-  else if (type === "tc") solidBoxes.push({ minX: x - 0.6, maxX: x + 0.6, minY: y, maxY: y + 1.8, minZ: z - 0.6, maxZ: z + 0.6, st });
+  if (type === "foundation") solidBoxes.push({ minX: x - 2, maxX: x + 2, minY: y - 0.5, maxY: y + 0.48, minZ: z - 2, maxZ: z + 2, st });
+  else if (type === "roof") solidBoxes.push({ minX: x - 2.05, maxX: x + 2.05, minY: y + 3.05, maxY: y + 3.45, minZ: z - 2.05, maxZ: z + 2.05, st });
+  else if (type === "wall" || type === "window") { const hx = c > 0.5 ? 2.05 : 0.35, hz = c > 0.5 ? 0.35 : 2.05; solidBoxes.push({ minX: x - hx, maxX: x + hx, minY: y, maxY: y + 3.3, minZ: z - hz, maxZ: z + hz, st }); }
+  else if (type === "door") { [-1.4, 1.4].forEach(off => { const px = x + off * Math.cos(rotY), pz = z - off * Math.sin(rotY); solidBoxes.push({ minX: px - 0.5, maxX: px + 0.5, minY: y, maxY: y + 3.3, minZ: pz - 0.5, maxZ: pz + 0.5, st }); }); }
+  else if (type === "tc") solidBoxes.push({ minX: x - 0.6, maxX: x + 0.6, minY: y, maxY: y + 2.0, minZ: z - 0.6, maxZ: z + 0.6, st });
 }
 
-// فحص حماية التول بوكس في المنطقة
-function getNearestTC(x, z) {
-  for (const s of structs) if (s.type === "tc" && s.hp > 0 && Math.hypot(x - s.x, z - s.z) < 18) return s;
-  return null;
+function getNearestTC(x, z) { for (const s of structs) if (s.type === "tc" && s.hp > 0 && Math.hypot(x - s.x, z - s.z) < 18) return s; return null; }
+function getTcUpkeepCount(tc) { let sum = 0; tc.tcSlots.forEach(s => { if (s && (s.id === "stone" || s.id === "wood")) sum += s.qty; }); return sum; }
+
+let activeTC = null, dragSrc = null;
+function renderTC() {
+  if (!activeTC) return;
+  const g = document.getElementById("tcGrid10"); g.innerHTML = "";
+  for (let i = 0; i < 10; i++) {
+    const it = activeTC.tcSlots[i];
+    g.innerHTML += `<div class="inv-cell" draggable="${!!it}" ondragstart="dragSrc={type:'tc',idx:${i}}" ondragover="event.preventDefault()" ondrop="dropToSlot('tc',${i})">${it ? `<span class="c-icon">${icons[it.id]}</span><span class="c-name">${itemNames[it.id]}</span><span class="c-qty">${it.qty}</span>` : ""}</div>`;
+  }
+  const total = getTcUpkeepCount(activeTC);
+  document.getElementById("tcStoneText").innerText = `الموارد المخزنة للصيانة: ${total} (يحمي البيت لـ ${Math.floor(total / 5)} أيام)`;
 }
+window.closeTcModal = () => { document.getElementById("tcModal").style.display = "none"; activeTC = null; renderer.domElement.requestPointerLock(); };
 
-// نافذة صيانة التول بوكس
-let activeTC = null;
-window.depositTcStone = () => {
-  if (!activeTC || countItem("stone") < 20) return;
-  removeItem("stone", 20); activeTC.stoneUpkeep += 20;
-  document.getElementById("tcStoneText").innerHTML = `الحجر المخزن للصيانة: <b>${activeTC.stoneUpkeep}</b> (يكفي لـ ${Math.floor(activeTC.stoneUpkeep / 5)} أيام)`;
-};
-window.closeTcModal = () => { document.getElementById("tcModal").style.display = "none"; renderer.domElement.requestPointerLock(); };
-
-// الحقيبة والصناعة
-let dragSrc = null; const drops = [];
+const drops = [];
 function renderInv() {
   const grid = document.getElementById("invGrid15"), cl = document.getElementById("craftItemsList");
   grid.innerHTML = ""; cl.innerHTML = "";
@@ -209,15 +211,17 @@ function renderInv() {
     ["sword","🗡️ سيف فولاذي","2 خشب + 4 حجر"],
     ["plan","📜 مخطط بناء","5 خشب"],
     ["rope","🪢 2 حبال","2 خيط (من الشجيرات)"],
-    ["tc","🧰 تول بوكس (حماية)","150 خشب + 20 حجر + 10 حبال"],
     ["lock","🔒 قفل الباب","50 خشب + 1 خيط"]
   ].forEach(r => { cl.innerHTML += `<div class="craft-row"><div><b>${r[1]}</b><br><small style="color:#aaa">${r[2]}</small></div><button class="craft-btn" onclick="craftItem('${r[0]}')">اصنع</button></div>`; });
 }
 
 window.dropToSlot = (targetType, targetIdx) => {
   if (!dragSrc) return;
-  const srcArr = dragSrc.type === "bag" ? bagSlots : barSlots, dstArr = targetType === "bag" ? bagSlots : barSlots;
+  const getArr = t => t === "bag" ? bagSlots : (t === "tc" && activeTC ? activeTC.tcSlots : barSlots);
+  const srcArr = getArr(dragSrc.type), dstArr = getArr(targetType);
   const srcItem = srcArr[dragSrc.idx], dstItem = dstArr[targetIdx]; if (!srcItem) return;
+  if (targetType === "tc" && srcItem.id !== "stone" && srcItem.id !== "wood") { dragSrc = null; return; }
+  if (dragSrc.type === "tc" && dstItem && dstItem.id !== "stone" && dstItem.id !== "wood") { dragSrc = null; return; }
   if (dstItem && dstItem.id === srcItem.id && !toolList.includes(srcItem.id) && !(dragSrc.type === targetType && dragSrc.idx === targetIdx)) { dstItem.qty += srcItem.qty; srcArr[dragSrc.idx] = null; }
   else { dstArr[targetIdx] = srcItem; srcArr[dragSrc.idx] = dstItem; }
   dragSrc = null; refreshUI();
@@ -239,7 +243,6 @@ window.craftItem = id => {
   else if (id === "sword" && countItem("wood") >= 2 && countItem("stone") >= 4) { removeItem("wood", 2); removeItem("stone", 4); addItem("sword", 1); }
   else if (id === "plan" && countItem("wood") >= 5) { removeItem("wood", 5); addItem("plan", 1); }
   else if (id === "rope" && countItem("string") >= 2) { removeItem("string", 2); addItem("rope", 2); }
-  else if (id === "tc" && countItem("wood") >= 150 && countItem("stone") >= 20 && countItem("rope") >= 10) { removeItem("wood", 150); removeItem("stone", 20); removeItem("rope", 10); addItem("tc", 1); }
   else if (id === "lock" && countItem("wood") >= 50 && countItem("string") >= 1) { removeItem("wood", 50); removeItem("string", 1); addItem("lock", 1); }
 };
 window.enterSleepState = () => { isSleeping = true; document.getElementById("wakeScreen").style.display = "flex"; camera.position.set(0, getGroundHeightAt(0, 5) + 0.4, 5); pitch = 1.25; camera.rotation.set(pitch, 0, 0.2, "YXZ"); refreshUI(); };
@@ -258,34 +261,34 @@ if (socket) {
     others[d.id].position.set(d.x, d.y - 1.8, d.z); others[d.id].rotation.y = d.yaw;
   });
   socket.on("playerDisconnected", id => { if (others[id]) { scene.remove(others[id]); delete others[id]; } });
-  socket.on("newChat", d => {
-    const cm = document.getElementById("chatMessages");
-    cm.innerHTML += `<div><b style="color:#e6c36a">${d.name}:</b> ${d.text}</div>`; cm.scrollTop = cm.scrollHeight;
-  });
+  socket.on("newChat", d => { const cm = document.getElementById("chatMessages"); cm.innerHTML += `<div><b style="color:#e6c36a">${d.name}:</b> ${d.text}</div>`; cm.scrollTop = cm.scrollHeight; });
 }
 
 setInterval(() => {
+  const now = Date.now();
   for (let i = structs.length - 1; i >= 0; i--) {
     const s = structs[i];
     if (s.type === "tc") {
-      if (s.stoneUpkeep > 0) s.stoneUpkeep = Math.max(0, s.stoneUpkeep - 1);
-      else s.hp -= 25;
+      const tot = getTcUpkeepCount(s);
+      if (tot > 0) {
+        for (let k = 0; k < 10; k++) { if (s.tcSlots[k]) { s.tcSlots[k].qty--; if (s.tcSlots[k].qty <= 0) s.tcSlots[k] = null; break; } }
+        if (activeTC === s) renderTC();
+      } else s.hp -= 10;
     } else {
       const tc = getNearestTC(s.x, s.z);
-      if (!tc || tc.stoneUpkeep <= 0) s.hp -= 15;
+      if (!tc || getTcUpkeepCount(tc) <= 0) s.hp -= 8;
+      else if (s.hp < s.maxHp && now - s.lastHit > 8000) s.hp = Math.min(s.maxHp, s.hp + 15);
     }
     if (s.hp <= 0) { scene.remove(s.mesh); structs.splice(i, 1); }
   }
-}, 4000);
+}, 5000);
 
 window.addEventListener("keydown", e => {
   if (isSleeping) return;
   if (e.key === "Enter" || e.code === "Enter") {
     const ci = document.getElementById("chatInput");
-    if (document.activeElement === ci) {
-      if (ci.value.trim() && socket) socket.emit("chatMessage", ci.value.trim());
-      ci.value = ""; ci.blur(); renderer.domElement.requestPointerLock();
-    } else { document.exitPointerLock(); ci.focus(); }
+    if (document.activeElement === ci) { if (ci.value.trim() && socket) socket.emit("chatMessage", ci.value.trim()); ci.value = ""; ci.blur(); renderer.domElement.requestPointerLock(); }
+    else { document.exitPointerLock(); ci.focus(); }
     return;
   }
   if (document.activeElement && document.activeElement.tagName === "INPUT") return;
@@ -298,8 +301,7 @@ window.addEventListener("keydown", e => {
       if (s.type === "tc" && Math.hypot(camera.position.x - s.x, camera.position.z - s.z) < 3.5) {
         activeTC = s; document.exitPointerLock();
         document.getElementById("tcOwnerText").innerText = "مالك الحماية: " + s.owner;
-        document.getElementById("tcStoneText").innerHTML = `الحجر المخزن للصيانة: <b>${s.stoneUpkeep}</b> (يكفي لـ ${Math.floor(s.stoneUpkeep / 5)} أيام)`;
-        document.getElementById("tcModal").style.display = "block"; return;
+        document.getElementById("tcModal").style.display = "block"; renderTC(); return;
       }
     }
     for (let i = drops.length - 1; i >= 0; i--) {
@@ -309,29 +311,19 @@ window.addEventListener("keydown", e => {
     }
   }
 });
-
 window.addEventListener("keyup", e => { if (e.code === "KeyW") keys.f = false; if (e.code === "KeyS") keys.b = false; if (e.code === "KeyA") keys.l = false; if (e.code === "KeyD") keys.r = false; });
 window.addEventListener("mousedown", e => {
   if (isSleeping) return;
   if (e.button === 2 && holdingPlan) { e.preventDefault(); const w = document.getElementById("buildWheel"); w.style.display = w.style.display === "block" ? "none" : "block"; if (w.style.display === "block") document.exitPointerLock(); else renderer.domElement.requestPointerLock(); }
   if (e.button === 0 && document.pointerLockElement === renderer.domElement) {
     const curId = barSlots[activeSlot]?.id;
-    if (curId === "tc") {
-      const px = camera.position.x - Math.sin(yaw) * 3, pz = camera.position.z - Math.cos(yaw) * 3, py = getGroundHeightAt(px, pz);
-      const existing = getNearestTC(px, pz);
-      if (existing && existing.owner !== window.myPlayerName) return;
-      barSlots[activeSlot] = null; refreshUI();
-      spawnBuild("tc", px, py, pz, yaw, window.myPlayerName);
-      if (socket) socket.emit("buildObject", { type: "tc", x: px, y: py, z: pz, rotY: yaw, owner: window.myPlayerName });
-      return;
-    }
     if (curId === "lock") {
       ray.setFromCamera(ctr, camera);
       for (const h of ray.intersectObjects(scene.children, true)) {
         const st = h.object.userData?.struct;
         if (st && st.type === "door" && !st.locked) {
           st.locked = true; barSlots[activeSlot] = null; refreshUI();
-          const lkMesh = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.3, 0.35), mats.metal); lkMesh.position.set(0.5, 1.3, 0); st.mesh.add(lkMesh);
+          const lkMesh = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.3, 0.35), mats.metal); lkMesh.position.set(0.5, 1.5, 0); st.mesh.add(lkMesh);
           return;
         }
       }
@@ -344,18 +336,28 @@ window.addEventListener("mousedown", e => {
       if (h.distance > 5) break;
       const t = h.object.userData?.target;
       if (t && t.userData.alive) {
-        t.userData.hp--;
-        if (t.userData.type === "tree") addItem("wood", curId === "axe" ? 4 : 1);
-        else if (t.userData.type === "rock") addItem("stone", curId === "pickaxe" ? 4 : 1);
-        else if (t.userData.type === "fiber") addItem("string", 2);
-        if (t.userData.hp <= 0) { t.userData.alive = false; scene.remove(t); if (socket) socket.emit("destroyResource", t.userData.resId); }
+        const tp = t.userData.type;
+        if (tp === "tree") {
+          if (curId === "axe") { t.userData.hp -= 5; addItem("wood", 4 + Math.floor(Math.random() * 4)); }
+          else if (curId === "rock") { t.userData.hp -= 3; addItem("wood", 3 + Math.floor(Math.random() * 2)); }
+          else if (curId !== "pickaxe") { t.userData.hp -= 1; addItem("wood", 1); }
+        } else if (tp === "rock") {
+          if (curId === "pickaxe") { t.userData.hp -= 5; addItem("stone", 4 + Math.floor(Math.random() * 4)); }
+          else if (curId === "rock") { t.userData.hp -= 3; addItem("stone", 3 + Math.floor(Math.random() * 2)); }
+          else if (curId !== "axe") { t.userData.hp -= 1; addItem("stone", 1); }
+        } else if (tp === "fiber") { t.userData.hp -= 5; addItem("string", 2); }
+
+        if (t.userData.hp <= 0) {
+          t.userData.alive = false; scene.remove(t);
+          if (socket) socket.emit("destroyResource", t.userData.resId);
+          setTimeout(() => spawnSingleResource(t.userData.resId, tp, t.userData.sx, t.userData.sy, t.userData.sz), 180000);
+        }
         return;
       }
       const st = h.object.userData?.struct;
       if (st && st.hp > 0) {
-        const tc = getNearestTC(st.x, st.z);
-        const dmg = (!tc) ? 500 : (tc.owner === window.myPlayerName ? 100 : 25);
-        st.hp = Math.max(0, st.hp - dmg);
+        const dmg = (curId === "axe") ? 5 : 1;
+        st.hp = Math.max(0, st.hp - dmg); st.lastHit = Date.now();
         if (st.hp <= 0) scene.remove(st.mesh);
         return;
       }
@@ -417,9 +419,17 @@ function animate() {
     ghost.position.set(bx, by, bz); ghost.rotation.y = br;
     const tc = getNearestTC(bx, bz);
     const blocked = tc && tc.owner !== window.myPlayerName;
-    if (holdBuild && !blocked && countItem("wood") >= 4) {
+    const canAfford = (curBp === "tc") ? (countItem("wood") >= 150 && countItem("stone") >= 20 && countItem("rope") >= 10) : (countItem("wood") >= 4);
+
+    if (holdBuild && !blocked && canAfford) {
       document.getElementById("buildProgressWrap").style.display = "block"; prog += 1.8; document.getElementById("buildProgressBar").style.width = Math.min(100, prog) + "%";
-      if (prog >= 100) { removeItem("wood", 4); spawnBuild(curBp, bx, by, bz, br, window.myPlayerName); if (socket) socket.emit("buildObject", { type: curBp, x: bx, y: by, z: bz, rotY: br, owner: window.myPlayerName }); prog = 0; document.getElementById("buildProgressWrap").style.display = "none"; }
+      if (prog >= 100) {
+        if (curBp === "tc") { removeItem("wood", 150); removeItem("stone", 20); removeItem("rope", 10); }
+        else removeItem("wood", 4);
+        spawnBuild(curBp, bx, by, bz, br, window.myPlayerName);
+        if (socket) socket.emit("buildObject", { type: curBp, x: bx, y: by, z: bz, rotY: br, owner: window.myPlayerName });
+        prog = 0; document.getElementById("buildProgressWrap").style.display = "none";
+      }
     }
   }
 
