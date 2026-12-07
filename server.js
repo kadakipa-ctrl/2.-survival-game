@@ -10,7 +10,7 @@ app.use(express.static('public'));
 app.use('/three', express.static(__dirname + '/node_modules/three/build'));
 
 const players = {};
-const buildings = []; // حفظ جميع المباني في العالم
+const buildings = []; // حفظ جميع المباني والأقفال في العالم
 const destroyedResources = []; // حفظ الأشجار والصخور المقطوعة
 
 io.on('connection', (socket) => {
@@ -33,8 +33,24 @@ io.on('connection', (socket) => {
 
     // مزامنة البناء
     socket.on('buildObject', (item) => {
-        buildings.push(item);
+        buildings.push({
+            locked: false,
+            pinCode: null,
+            unlockedBy: item.owner ? [item.owner] : [],
+            ...item
+        });
         socket.broadcast.emit('objectBuilt', item);
+    });
+
+    // مزامنة القفل والرمز السري
+    socket.on('lockObject', (data) => {
+        const b = buildings.find(x => x.id === data.id);
+        if (b) {
+            b.locked = true;
+            b.pinCode = data.pinCode;
+            b.unlockedBy = data.unlockedBy || [];
+        }
+        socket.broadcast.emit('objectLocked', data);
     });
 
     // مزامنة تقطيع الأشجار والصخور
