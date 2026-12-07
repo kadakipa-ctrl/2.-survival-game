@@ -16,12 +16,16 @@
   .sub-modal input,.sub-modal select{width:100%;box-sizing:border-box;padding:9px;margin:6px 0 12px;border-radius:6px;border:1px solid #e6c36a;background:#131f17;color:#fff}
   #wakeScreen{display:none;position:fixed;inset:0;background:rgba(0,0,0,.3);flex-direction:column;align-items:center;justify-content:center;z-index:90;color:#fff}
   #wakeBtn{padding:15px 40px;font-size:22px;font-weight:bold;border-radius:12px;border:2px solid #e6c36a;background:#19231ce6;color:#e6c36a;cursor:pointer}
-  #invBackdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:55}
-  #tribalsInv{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:700px;max-width:94vw;height:410px;background:#12181cf5;border:2px solid #e6c36a;border-radius:12px;z-index:60;color:#fff;display:flex;font-family:Tahoma,Arial}
-  .inv-half{width:50%;height:100%;padding:15px;box-sizing:border-box;overflow-y:auto;direction:rtl}
-  .inv-left{border-right:2px solid #34495e}
-  .inv-title{font-size:15px;color:#e6c36a;border-bottom:1px solid #444;padding-bottom:6px;margin-bottom:10px;font-weight:bold}
-  .drag-item{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.08);border:1px solid #555;padding:9px;border-radius:7px;margin-bottom:7px;cursor:grab}
+  #invBackdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:55}
+  #tribalsInv{position:fixed;top:48%;left:50%;transform:translate(-50%,-50%);width:740px;max-width:95vw;height:420px;background:#161d22f7;border:2px solid #e6c36a;border-radius:12px;z-index:60;color:#fff;display:flex;font-family:Tahoma,Arial;box-shadow:0 15px 40px #000}
+  .inv-half{width:52%;height:100%;padding:16px;box-sizing:border-box;direction:rtl}
+  .inv-right{width:48%;height:100%;padding:16px;box-sizing:border-box;overflow-y:auto;direction:rtl;border-right:2px solid #2c3e50}
+  .inv-title{font-size:15px;color:#e6c36a;border-bottom:1px solid #444;padding-bottom:6px;margin-bottom:12px;font-weight:bold}
+  #invGrid15{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}
+  .inv-cell{aspect-ratio:1/1;background:#222d34;border:2px solid #455a64;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;cursor:grab;user-select:none;transition:.12s}
+  .inv-cell:hover{border-color:#e6c36a;background:#2c3a43}
+  .inv-cell .c-icon{font-size:26px}
+  .inv-cell .c-qty{position:absolute;bottom:3px;right:6px;font-size:12px;font-weight:bold;color:#82e0aa;text-shadow:1px 1px 2px #000}
   .craft-row{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.06);padding:8px;border-radius:6px;margin-bottom:7px}
   .craft-btn{background:#27ae60;color:#fff;border:none;padding:6px 12px;border-radius:5px;cursor:pointer;font-weight:bold}
   #hpContainer{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);width:240px;height:22px;background:rgba(0,0,0,.6);border:2px solid #fff;border-radius:10px;overflow:hidden;z-index:10}
@@ -35,6 +39,8 @@
   #wheelCenter{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#85c1e9;font-size:13px;font-weight:bold;text-align:center}
   #buildProgressWrap{display:none;position:fixed;top:56%;left:50%;transform:translateX(-50%);width:180px;height:12px;background:rgba(0,0,0,.7);border:2px solid #3498db;border-radius:8px;overflow:hidden;z-index:30}
   #buildProgressBar{width:0%;height:100%;background:#3498db}
+  #hotbar{z-index:65 !important}
+  .slot .h-qty{position:absolute;bottom:2px;right:4px;font-size:11px;color:#82e0aa;font-weight:bold}
 </style>
 </head>
 <body>
@@ -58,22 +64,29 @@
   </div>
 </div>
 <div id="wakeScreen"><p style="font-size:20px;text-shadow:1px 1px 4px #000">أنت مستلقٍ على شاطئ KIOKA وتنظر للسماء...</p><button id="wakeBtn" onclick="wakeUpPlayer()">👁️ استيقظ</button></div>
-<div id="invBackdrop" ondragover="event.preventDefault()" ondrop="handleDropOutside(event)">
+
+<div id="invBackdrop" ondragover="event.preventDefault()" ondrop="dropToGround(event)">
   <div id="tribalsInv" ondragover="event.stopPropagation()" ondrop="event.stopPropagation()">
-    <div class="inv-half inv-left"><div class="inv-title">🎒 حقيبتك (اسحب للخارج لرميه)</div><div id="invItemsList"></div></div>
-    <div class="inv-half"><div class="inv-title">🔨 الصناعة (Crafting)</div><div id="craftItemsList"></div></div>
+    <div class="inv-half">
+      <div class="inv-title">🎒 حقيبتك (15 خانة — اسحب بين الخانات أو للخارج للرمي)</div>
+      <div id="invGrid15"></div>
+    </div>
+    <div class="inv-right">
+      <div class="inv-title">🔨 الصناعة (Crafting)</div>
+      <div id="craftItemsList"></div>
+    </div>
   </div>
 </div>
+
 <div id="hud">
-  <div id="crosshair">+</div><div id="instructions">Tab للحقيبة | اسحب للخارج للرمي | E للالتقاط | 1-5 للأدوات</div>
+  <div id="crosshair">+</div><div id="instructions">Tab للحقيبة (15 خانة) | اسحب للخارج للرمي | E للالتقاط | 1-5 للأدوات</div>
   <div id="hpContainer"><div id="hpBar"></div><div id="hpText">HP: 100 / 100</div></div>
   <div id="hotbar">
-    <div class="slot selected" id="slot1"><span id="icon1">🪨</span><small>1</small></div>
-    <div class="slot" id="slot2"><span id="icon2"></span><small>2</small></div>
-    <div class="slot" id="slot3"><span id="icon3"></span><small>3</small></div>
-    <div class="slot" id="slot4"><span id="icon4"></span><small>4</small></div>
-    <div class="slot" id="slot5"><span id="icon5"></span><small>5</small></div>
-    <div id="planSlot" style="display:none;"></div>
+    <div class="slot selected" id="slot1" ondragover="event.preventDefault()" ondrop="dropToSlot('bar',0)"><span id="icon1">🪨</span><span class="h-qty" id="qty1"></span><small>1</small></div>
+    <div class="slot" id="slot2" ondragover="event.preventDefault()" ondrop="dropToSlot('bar',1)"><span id="icon2"></span><span class="h-qty" id="qty2"></span><small>2</small></div>
+    <div class="slot" id="slot3" ondragover="event.preventDefault()" ondrop="dropToSlot('bar',2)"><span id="icon3"></span><span class="h-qty" id="qty3"></span><small>3</small></div>
+    <div class="slot" id="slot4" ondragover="event.preventDefault()" ondrop="dropToSlot('bar',3)"><span id="icon4"></span><span class="h-qty" id="qty4"></span><small>4</small></div>
+    <div class="slot" id="slot5" ondragover="event.preventDefault()" ondrop="dropToSlot('bar',4)"><span id="icon5"></span><span class="h-qty" id="qty5"></span><small>5</small></div>
   </div>
 </div>
 <div id="buildWheel">

@@ -29,16 +29,63 @@ const planM = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 0.32), new THREE.
 const fistM = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.35), new THREE.MeshStandardMaterial({ color: 0xe0ac69 })); fistM.position.set(0.4, -0.35, -0.65);
 const models = { rock: rockM, axe: axeM, pickaxe: pickM, sword: swordM, plan: planM };
 Object.values(models).forEach(m => hand.add(m)); hand.add(fistM);
-const resources = { wood: 0, stone: 0 }, slots = ["rock", null, null, null, null];
+const barSlots = [{ id: "rock", qty: 1 }, null, null, null, null];
+const bagSlots = new Array(15).fill(null);
 let activeSlot = 0, holdingPlan = false, curBp = "foundation", isSleeping = true;
-const icons = { rock: "🪨", axe: "🪓", pickaxe: "⛏️", sword: "🗡️", plan: "📜" }, names = { rock: "حجر", axe: "فأس", pickaxe: "معول", sword: "سيف", plan: "مخطط" };
+const icons = { rock: "🪨", axe: "🪓", pickaxe: "⛏️", sword: "🗡️", plan: "📜", wood: "🪵", stone: "🪨" };
+const toolList = ["rock", "axe", "pickaxe", "sword", "plan"];
 
-function selectSlot(idx) {
+function countItem(id) {
+  let total = 0;
+  [...barSlots, ...bagSlots].forEach(s => { if (s && s.id === id) total += s.qty; });
+  return total;
+}
+function addItem(id, qty) {
+  if (!toolList.includes(id)) {
+    for (const arr of [barSlots, bagSlots]) {
+      for (let i = 0; i < arr.length; i++) { if (arr[i] && arr[i].id === id) { arr[i].qty += qty; refreshUI(); return true; } }
+    }
+  }
+  for (const arr of [barSlots, bagSlots]) {
+    for (let i = 0; i < arr.length; i++) { if (!arr[i]) { arr[i] = { id, qty }; refreshUI(); return true; } }
+  }
+  return false;
+}
+function removeItem(id, qty) {
+  let rem = qty;
+  for (const arr of [bagSlots, barSlots]) {
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i] && arr[i].id === id) {
+        const take = Math.min(arr[i].qty, rem); arr[i].qty -= take; rem -= take;
+        if (arr[i].qty <= 0) arr[i] = null;
+        if (rem <= 0) { refreshUI(); return; }
+      }
+    }
+  }
+  refreshUI();
+}
+
+function refreshUI() {
+  for (let i = 0; i < 5; i++) {
+    const it = barSlots[i], ic = document.getElementById("icon" + (i + 1)), qt = document.getElementById("qty" + (i + 1));
+    if (ic) ic.innerText = it ? icons[it.id] : "";
+    if (qt) qt.innerText = (it && it.qty > 1) ? it.qty : "";
+    document.getElementById("slot" + (i + 1)).classList.toggle("selected", i === activeSlot);
+  }
+  selectSlot(activeSlot, true);
+  if (document.getElementById("invBackdrop").style.display === "block") renderInv();
+}
+
+function selectSlot(idx, skipUI) {
   activeSlot = idx;
-  for (let i = 0; i < 5; i++) { document.getElementById("icon" + (i + 1)).innerText = slots[i] ? icons[slots[i]] : ""; document.getElementById("slot" + (i + 1)).classList.toggle("selected", i === idx); }
+  if (!skipUI) {
+    for (let i = 0; i < 5; i++) document.getElementById("slot" + (i + 1)).classList.toggle("selected", i === idx);
+  }
   Object.values(models).forEach(m => m.visible = false); fistM.visible = false;
-  const it = slots[idx]; holdingPlan = (it === "plan"); ghost.visible = holdingPlan;
-  if (!it) fistM.visible = true; else if (models[it]) models[it].visible = true;
+  const it = barSlots[idx], id = it ? it.id : null;
+  holdingPlan = (id === "plan"); ghost.visible = holdingPlan;
+  if (!id || !models[id]) fistM.visible = true;
+  else models[id].visible = true;
 }
 
 const structs = [];
@@ -63,34 +110,59 @@ function spawnBuild(type, x, y, z, rotY) {
   else if (type === "door") { [-1.4, 1.4].forEach(off => { const px = x + off * Math.cos(rotY), pz = z - off * Math.sin(rotY); solidBoxes.push({ minX: px - 0.5, maxX: px + 0.5, minY: y, maxY: y + 3.1, minZ: pz - 0.5, maxZ: pz + 0.5 }); }); }
 }
 
-let dragData = null; const drops = [];
+let dragSrc = null; const drops = [];
 function renderInv() {
-  const il = document.getElementById("invItemsList"), cl = document.getElementById("craftItemsList"); il.innerHTML = ""; cl.innerHTML = "";
-  if (resources.wood > 0) il.innerHTML += `<div class="drag-item" draggable="true" ondragstart="dragData={k:'res',v:'wood'}"><span>🪵 خشب: <b>${resources.wood}</b></span><small>اسحب للخارج</small></div>`;
-  if (resources.stone > 0) il.innerHTML += `<div class="drag-item" draggable="true" ondragstart="dragData={k:'res',v:'stone'}"><span>🪨 حجر: <b>${resources.stone}</b></span><small>اسحب للخارج</small></div>`;
-  slots.forEach((t, i) => { if (t) il.innerHTML += `<div class="drag-item" draggable="true" ondragstart="dragData={k:'tool',i:${i}}"><span>${icons[t]} ${names[t]}</span><small>اسحب للخارج</small></div>`; });
+  const grid = document.getElementById("invGrid15"), cl = document.getElementById("craftItemsList");
+  grid.innerHTML = ""; cl.innerHTML = "";
+  for (let i = 0; i < 15; i++) {
+    const it = bagSlots[i];
+    grid.innerHTML += `<div class="inv-cell" draggable="${!!it}" ondragstart="dragSrc={type:'bag',idx:${i}}" ondragover="event.preventDefault()" ondrop="dropToSlot('bag',${i})">${it ? `<span class="c-icon">${icons[it.id]}</span>${it.qty > 1 ? `<span class="c-qty">${it.qty}</span>` : ""}` : ""}</div>`;
+  }
+  for (let i = 0; i < 5; i++) {
+    const sl = document.getElementById("slot" + (i + 1));
+    sl.draggable = !!barSlots[i];
+    sl.ondragstart = () => { dragSrc = { type: "bar", idx: i }; };
+  }
   [["axe","🪓 فأس","3 خشب + 2 حجر"],["pickaxe","⛏️ معول","3 خشب + 3 حجر"],["sword","🗡️ سيف","2 خشب + 4 حجر"],["plan","📜 مخطط","5 خشب"]].forEach(r => {
     cl.innerHTML += `<div class="craft-row"><div><b>${r[1]}</b><br><small>${r[2]}</small></div><button class="craft-btn" onclick="craftItem('${r[0]}')">اصنع</button></div>`;
   });
 }
+
+window.dropToSlot = (targetType, targetIdx) => {
+  if (!dragSrc) return;
+  const srcArr = dragSrc.type === "bag" ? bagSlots : barSlots;
+  const dstArr = targetType === "bag" ? bagSlots : barSlots;
+  const srcItem = srcArr[dragSrc.idx], dstItem = dstArr[targetIdx];
+  if (!srcItem) return;
+  if (dstItem && dstItem.id === srcItem.id && !toolList.includes(srcItem.id) && !(dragSrc.type === targetType && dragSrc.idx === targetIdx)) {
+    dstItem.qty += srcItem.qty; srcArr[dragSrc.idx] = null;
+  } else {
+    dstArr[targetIdx] = srcItem; srcArr[dragSrc.idx] = dstItem;
+  }
+  dragSrc = null; refreshUI();
+};
+
+window.dropToGround = e => {
+  e.preventDefault(); if (!dragSrc) return;
+  const srcArr = dragSrc.type === "bag" ? bagSlots : barSlots;
+  const it = srcArr[dragSrc.idx]; if (!it) return;
+  srcArr[dragSrc.idx] = null; dragSrc = null;
+  const dx = camera.position.x - Math.sin(yaw) * 2, dz = camera.position.z - Math.cos(yaw) * 2;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.4), new THREE.MeshStandardMaterial({ color: 0xf1c40f }));
+  m.position.set(dx, getGroundHeightAt(dx, dz) + 0.2, dz); scene.add(m);
+  drops.push({ id: it.id, qty: it.qty, m }); refreshUI();
+};
+
 window.craftItem = id => {
   let wNeed = 3, sNeed = 2;
   if (id === "pickaxe") { wNeed = 3; sNeed = 3; }
   else if (id === "sword") { wNeed = 2; sNeed = 4; }
   else if (id === "plan") { wNeed = 5; sNeed = 0; }
-  if (resources.wood < wNeed || resources.stone < sNeed) return;
-  const idx = slots.indexOf(null); if (idx === -1 || slots.includes(id)) return;
-  resources.wood -= wNeed; resources.stone -= sNeed; slots[idx] = id; selectSlot(idx); renderInv();
+  if (countItem("wood") < wNeed || countItem("stone") < sNeed) return;
+  removeItem("wood", wNeed); removeItem("stone", sNeed);
+  addItem(id, 1);
 };
-window.handleDropOutside = e => {
-  e.preventDefault(); if (!dragData) return;
-  const dx = camera.position.x - Math.sin(yaw) * 2, dz = camera.position.z - Math.cos(yaw) * 2;
-  const m = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.4), new THREE.MeshStandardMaterial({ color: 0xf1c40f })); m.position.set(dx, getGroundHeightAt(dx, dz) + 0.2, dz); scene.add(m);
-  if (dragData.k === "res") { const a = Math.min(5, resources[dragData.v]); resources[dragData.v] -= a; drops.push({ k: "res", v: dragData.v, a, m }); }
-  else { const t = slots[dragData.i]; slots[dragData.i] = null; selectSlot(activeSlot); drops.push({ k: "tool", v: t, m }); }
-  dragData = null; renderInv();
-};
-window.enterSleepState = () => { isSleeping = true; document.getElementById("wakeScreen").style.display = "flex"; camera.position.set(0, getGroundHeightAt(0, 5) + 0.4, 5); pitch = 1.25; camera.rotation.set(pitch, 0, 0.2, "YXZ"); selectSlot(0); };
+window.enterSleepState = () => { isSleeping = true; document.getElementById("wakeScreen").style.display = "flex"; camera.position.set(0, getGroundHeightAt(0, 5) + 0.4, 5); pitch = 1.25; camera.rotation.set(pitch, 0, 0.2, "YXZ"); refreshUI(); };
 window.wakeUpPlayer = () => { isSleeping = false; document.getElementById("wakeScreen").style.display = "none"; pitch = 0; camera.position.y = getGroundHeightAt(camera.position.x, camera.position.z) + 1.8; camera.rotation.set(0, yaw, 0, "YXZ"); renderer.domElement.requestPointerLock(); };
 
 let yaw = 0, pitch = 0, velY = 0, canJump = false, swing = 0, holdBuild = false, prog = 0;
@@ -116,8 +188,7 @@ window.addEventListener("keydown", e => {
   if (e.code === "KeyE") {
     for (let i = drops.length - 1; i >= 0; i--) {
       const it = drops[i]; if (Math.hypot(camera.position.x - it.m.position.x, camera.position.z - it.m.position.z) < 3) {
-        if (it.k === "res") resources[it.v] += it.a; else { const idx = slots.indexOf(null); if (idx !== -1) { slots[idx] = it.v; selectSlot(idx); } }
-        scene.remove(it.m); drops.splice(i, 1); break;
+        if (addItem(it.id, it.qty)) { scene.remove(it.m); drops.splice(i, 1); } break;
       }
     }
   }
@@ -128,7 +199,7 @@ window.addEventListener("mousedown", e => {
   if (e.button === 2 && holdingPlan) { e.preventDefault(); const w = document.getElementById("buildWheel"); w.style.display = w.style.display === "block" ? "none" : "block"; if (w.style.display === "block") document.exitPointerLock(); else renderer.domElement.requestPointerLock(); }
   if (e.button === 0 && document.pointerLockElement === renderer.domElement) {
     if (holdingPlan) holdBuild = true;
-    else { swing = 1; ray.setFromCamera(ctr, camera); for (const h of ray.intersectObjects(scene.children, true)) { if (h.distance > 5) break; const t = h.object.userData?.target; if (t && t.userData.alive) { t.userData.hp--; if (t.userData.type === "tree") resources.wood += (slots[activeSlot] === "axe" ? 3 : 1); else resources.stone += (slots[activeSlot] === "pickaxe" ? 3 : 1); if (t.userData.hp <= 0) { t.userData.alive = false; scene.remove(t); if (socket) socket.emit("destroyResource", t.userData.resId); } break; } } }
+    else { swing = 1; ray.setFromCamera(ctr, camera); const curId = barSlots[activeSlot]?.id; for (const h of ray.intersectObjects(scene.children, true)) { if (h.distance > 5) break; const t = h.object.userData?.target; if (t && t.userData.alive) { t.userData.hp--; if (t.userData.type === "tree") addItem("wood", curId === "axe" ? 3 : 1); else addItem("stone", curId === "pickaxe" ? 3 : 1); if (t.userData.hp <= 0) { t.userData.alive = false; scene.remove(t); if (socket) socket.emit("destroyResource", t.userData.resId); } break; } } }
   }
 });
 window.addEventListener("mouseup", () => { holdBuild = false; prog = 0; document.getElementById("buildProgressWrap").style.display = "none"; });
@@ -169,14 +240,14 @@ function animate() {
       else if (["wall","window","door"].includes(curBp) && s.type === "foundation") [{x:s.x,z:s.z-2,r:0},{x:s.x,z:s.z+2,r:0},{x:s.x-2,z:s.z,r:1.5708},{x:s.x+2,z:s.z,r:1.5708}].forEach(ed => { const d = Math.hypot(rx - ed.x, rz - ed.z); if (d < md) { md = d; bx = ed.x; bz = ed.z; by = s.y; br = ed.r; } });
     }
     ghost.position.set(bx, by, bz); ghost.rotation.y = br;
-    if (holdBuild && resources.wood >= 4) {
+    if (holdBuild && countItem("wood") >= 4) {
       document.getElementById("buildProgressWrap").style.display = "block"; prog += 1.8; document.getElementById("buildProgressBar").style.width = Math.min(100, prog) + "%";
-      if (prog >= 100) { resources.wood -= 4; spawnBuild(curBp, bx, by, bz, br); if (socket) socket.emit("buildObject", { type: curBp, x: bx, y: by, z: bz, rotY: br }); prog = 0; document.getElementById("buildProgressWrap").style.display = "none"; }
+      if (prog >= 100) { removeItem("wood", 4); spawnBuild(curBp, bx, by, bz, br); if (socket) socket.emit("buildObject", { type: curBp, x: bx, y: by, z: bz, rotY: br }); prog = 0; document.getElementById("buildProgressWrap").style.display = "none"; }
     }
   }
   if (swing > 0) { swing -= dt * 5; hand.rotation.x = -Math.sin(swing * Math.PI) * 0.8; } else hand.rotation.x = 0;
   renderer.render(scene, camera);
 }
-selectSlot(0); animate();
+refreshUI(); animate();
 setInterval(() => { if (socket && !isSleeping) socket.emit("playerMovement", { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw, name: window.myPlayerName }); }, 60);
 window.addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
