@@ -402,14 +402,50 @@ window.craftItem = id => {
   else if (id === "rope" && countItem("string") >= 2) { removeItem("string", 2); addItem("rope", 2); }
   else if (id === "lock" && countItem("wood") >= 50 && countItem("string") >= 1) { removeItem("wood", 50); removeItem("string", 1); addItem("lock", 1); }
 };
-window.enterSleepState = () => { isSleeping = true; document.getElementById("wakeScreen").style.display = "flex"; camera.position.set(0, getGroundHeightAt(0, 5) + 0.4, 5); pitch = 1.25; camera.rotation.set(pitch, 0, 0.2, "YXZ"); refreshUI(); };
-window.wakeUpPlayer = () => { isSleeping = false; document.getElementById("wakeScreen").style.display = "none"; pitch = 0; camera.position.y = getGroundHeightAt(camera.position.x, camera.position.z) + 1.8; camera.rotation.set(0, yaw, 0, "YXZ"); renderer.domElement.requestPointerLock(); };
+window.enterSleepState = () => {
+  if (!window.isPlayerAuthed) return;
+  isSleeping = true;
+  document.getElementById("wakeScreen").style.display = "flex";
+  camera.position.set(0, getGroundHeightAt(0, 5) + 0.4, 5);
+  pitch = 1.25;
+  camera.rotation.set(pitch, 0, 0.2, "YXZ");
+  refreshUI();
+};
+window.wakeUpPlayer = () => {
+  if (!window.isPlayerAuthed) return;
+  isSleeping = false;
+  document.getElementById("wakeScreen").style.display = "none";
+  pitch = 0;
+  camera.position.y = getGroundHeightAt(camera.position.x, camera.position.z) + 1.8;
+  camera.rotation.set(0, yaw, 0, "YXZ");
+  renderer.domElement.requestPointerLock();
+};
 
 let yaw = 0, pitch = 0, velY = 0, canJump = false, swing = 0, walkBob = 0, holdBuild = false, holdLock = false, lockTarget = null, prog = 0;
 const keys = { f: false, b: false, l: false, r: false }, ray = new THREE.Raycaster(), ctr = new THREE.Vector2(0, 0);
 const socket = typeof io !== "undefined" ? io() : null, others = {};
+window.socket = socket;
+
+function updateHpBar(hp) {
+  const clamped = Math.max(0, Math.min(100, hp));
+  document.getElementById("hpBar").style.width = clamped + "%";
+  document.getElementById("hpText").innerText = `HP: ${clamped} / 100`;
+}
 
 if (socket) {
+  socket.on("authResult", res => {
+    if (!res.ok) {
+      document.getElementById("authError").innerText = res.msg || "فشل تسجيل الدخول";
+      return;
+    }
+    window.myPlayerName = res.name;
+    window.isAdminUser = !!res.isAdmin;
+    window.isPlayerAuthed = true;
+    document.getElementById("welcomeTag").innerText = `مرحباً يا: ${res.name}${res.isAdmin ? " 👑 (أدمن)" : ""}`;
+    document.getElementById("startScreen").style.display = "none";
+    window.enterSleepState();
+  });
+
   socket.on("initWorld", d => {
     d.buildings.forEach(b => {
       const st = spawnBuild(b.type, b.x, b.y, b.z, b.rotY, b.owner, b.id);
@@ -440,18 +476,38 @@ if (socket) {
       attachLockVisual(st);
     }
   });
+  socket.on("worldCleared", () => {
+    structs.forEach(s => scene.remove(s.mesh));
+    structs.length = 0;
+    solidBoxes.length = 0;
+  });
   socket.on("resourceDestroyed", id => { if (resourceMap[id]) { resourceMap[id].userData.alive = false; scene.remove(resourceMap[id]); } });
   socket.on("playerMoved", d => {
-    if (!others[d.id]) { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 0.45), new THREE.MeshStandardMaterial({ color: 0x2980b9 })); b.position.y = 0.8; g.add(b); scene.add(g); others[d.id] = g; }
-    others[d.id].position.set(d.x, d.y - 1.8, d.z); others[d.id].rotation.y = d.yaw;
+    if (!others[d.id]) {
+      const g = new THREE.Group();
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 0.45), new THREE.MeshStandardMaterial({ color: d.isAdmin ? 0xf1c40f : 0x2980b9 }));
+      b.position.y = 0.8;
+      g.add(b);
+      scene.add(g);
+      others[d.id] = g;
+    }
+    others[d.id].position.set(d.x, d.y - 1.8, d.z);
+    others[d.id].rotation.y = d.yaw;
   });
   socket.on("playerDisconnected", id => { if (others[id]) { scene.remove(others[id]); delete others[id]; } });
+  socket.on("adminCommand", d => {
+    if (d.cmd === "heal") updateHpBar(d.hp || 100);
+    if (d.cmd === "spawn") {
+      camera.position.set(0, getGroundHeightAt(0, 5) + 1.8, 5);
+      velY = 0;
+    }
+  });
   socket.on("newChat", d => {
     const cm = document.getElementById("chatMessages");
     const row = document.createElement("div");
     const nameEl = document.createElement("b");
-    nameEl.style.color = "#e6c36a";
-    nameEl.textContent = (d.name || "لاعب") + ": ";
+    nameEl.style.color = d.isSystem ? "#82e0aa" : (d.isAdmin ? "#f1c40f" : "#e6c36a");
+    nameEl.textContent = (d.name || "لاعب") + (d.isAdmin ? " 👑" : "") + ": ";
     const textEl = document.createElement("span");
     textEl.textContent = d.text || "";
     row.appendChild(nameEl);
@@ -503,7 +559,7 @@ function getInteractableTarget(maxDist = 4.5) {
 }
 
 window.addEventListener("keydown", e => {
-  if (isSleeping) return;
+  if (!window.isPlayerAuthed || isSleeping) return;
   if (e.key === "Enter" || e.code === "Enter") {
     const ci = document.getElementById("chatInput");
     if (document.activeElement === ci) { if (ci.value.trim() && socket) socket.emit("chatMessage", ci.value.trim()); ci.value = ""; ci.blur(); renderer.domElement.requestPointerLock(); }
@@ -540,7 +596,7 @@ window.addEventListener("keydown", e => {
 });
 window.addEventListener("keyup", e => { if (e.code === "KeyW") keys.f = false; if (e.code === "KeyS") keys.b = false; if (e.code === "KeyA") keys.l = false; if (e.code === "KeyD") keys.r = false; });
 window.addEventListener("mousedown", e => {
-  if (isSleeping) return;
+  if (!window.isPlayerAuthed || isSleeping) return;
   if (e.button === 2 && holdingPlan) {
     e.preventDefault();
     const w = document.getElementById("buildWheel");
@@ -594,8 +650,8 @@ window.addEventListener("mouseup", () => {
   document.getElementById("buildProgressWrap").style.display = "none";
 });
 window.addEventListener("contextmenu", e => { if (holdingPlan) e.preventDefault(); });
-renderer.domElement.addEventListener("click", () => { if (!isSleeping && document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock(); });
-document.addEventListener("mousemove", e => { if (!isSleeping && document.pointerLockElement === renderer.domElement) { const s = (window.mouseSensitivity || 1) * 0.0022; yaw -= e.movementX * s; pitch = Math.max(-1.4, Math.min(1.4, pitch - e.movementY * s)); camera.rotation.set(pitch, yaw, 0, "YXZ"); } });
+renderer.domElement.addEventListener("click", () => { if (window.isPlayerAuthed && !isSleeping && document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock(); });
+document.addEventListener("mousemove", e => { if (window.isPlayerAuthed && !isSleeping && document.pointerLockElement === renderer.domElement) { const s = (window.mouseSensitivity || 1) * 0.0022; yaw -= e.movementX * s; pitch = Math.max(-1.4, Math.min(1.4, pitch - e.movementY * s)); camera.rotation.set(pitch, yaw, 0, "YXZ"); } });
 
 let prev = performance.now();
 function animate() {
@@ -603,7 +659,7 @@ function animate() {
   const now = performance.now(), dt = Math.min((now - prev) / 1000, 0.1);
   prev = now;
   drops.forEach(d => d.m.rotation.y += 0.03);
-  if (isSleeping) { renderer.render(scene, camera); return; }
+  if (!window.isPlayerAuthed || isSleeping) { renderer.render(scene, camera); return; }
 
   const spd = 10 * dt, moving = keys.f || keys.b || keys.l || keys.r;
   if (keys.f) { camera.position.x -= Math.sin(yaw) * spd; camera.position.z -= Math.cos(yaw) * spd; }
@@ -707,7 +763,7 @@ function animate() {
 refreshUI();
 animate();
 setInterval(() => {
-  if (socket && !isSleeping) {
+  if (socket && window.isPlayerAuthed && !isSleeping) {
     socket.emit("playerMovement", {
       x: camera.position.x,
       y: camera.position.y,
