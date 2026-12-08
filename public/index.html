@@ -50,9 +50,7 @@
       color: #cbd5e1;
       text-align: center;
     }
-    .field {
-      margin-bottom: 12px;
-    }
+    .field { margin-bottom: 12px; }
     .field label {
       display: block;
       font-size: 13px;
@@ -91,7 +89,7 @@
       text-align: center;
     }
 
-    /* واجهة اللعب بعد الدخول */
+    /* واجهة اللعب */
     #hudRoot {
       display: none;
       position: fixed;
@@ -126,7 +124,7 @@
       font-size: 13px;
     }
 
-    /* شريط الخانات الخمس السفلي */
+    /* شريط الـ 5 خانات السفلي */
     #hotbar {
       position: fixed;
       bottom: 14px;
@@ -141,7 +139,7 @@
       z-index: 70;
     }
     .hot-slot {
-      width: 72px;
+      width: 74px;
       height: 68px;
       background: #0f172a;
       border: 2px solid #334155;
@@ -164,22 +162,16 @@
       font-size: 10px;
       color: #94a3b8;
     }
-    .slot-title {
-      font-size: 12px;
-      font-weight: bold;
-    }
-    .slot-sub {
-      font-size: 11px;
-      color: #4ade80;
-    }
+    .slot-title { font-size: 12px; font-weight: bold; }
+    .slot-sub { font-size: 11px; color: #4ade80; }
 
     /* حقيبة الـ 15 خانة من اليسار عند ضغط Tab */
     #leftBagDrawer {
       display: none;
       position: fixed;
-      top: 64px;
+      top: 74px;
       left: 12px;
-      width: 340px;
+      width: 345px;
       background: rgba(15, 23, 42, 0.95);
       border: 1px solid #38bdf8;
       border-radius: 12px;
@@ -204,25 +196,29 @@
       font-size: 11px;
       cursor: grab;
     }
-    .bag15-cell.selected {
-      border-color: #facc15;
+    .bag15-cell.selected { border-color: #facc15; }
+    .bag-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
     }
     #dropZone {
-      margin-top: 10px;
-      padding: 10px;
+      margin-top: 8px;
+      padding: 9px;
       border: 2px dashed #f87171;
       border-radius: 8px;
       text-align: center;
       font-size: 12px;
       color: #fca5a5;
       background: rgba(127, 29, 29, 0.25);
+      cursor: pointer;
     }
 
     /* قائمة الصنع من اليمين عند ضغط Tab */
     #rightCraftDrawer {
       display: none;
       position: fixed;
-      top: 64px;
+      top: 74px;
       right: 12px;
       width: 320px;
       background: rgba(15, 23, 42, 0.95);
@@ -242,16 +238,10 @@
       justify-content: space-between;
       gap: 8px;
     }
-    .craft-info strong {
-      display: block;
-      font-size: 13px;
-    }
-    .craft-info span {
-      font-size: 11px;
-      color: #cbd5e1;
-    }
+    .craft-info strong { display: block; font-size: 13px; }
+    .craft-info span { font-size: 11px; color: #cbd5e1; }
 
-    /* قائمة اختيار قطعة البناء عند النقر بزر الفأرة الأيمن وبحوزتك مخطط بناء */
+    /* قائمة البناء بالزر الأيمن مع مخطط البناء */
     #buildWheel {
       display: none;
       position: fixed;
@@ -260,7 +250,7 @@
       border-radius: 10px;
       padding: 8px;
       z-index: 120;
-      min-width: 175px;
+      min-width: 185px;
     }
     .build-opt {
       display: block;
@@ -277,7 +267,7 @@
       position: fixed;
       bottom: 14px;
       left: 12px;
-      width: 290px;
+      width: 280px;
       background: rgba(15, 23, 42, 0.9);
       border: 1px solid #334155;
       border-radius: 10px;
@@ -285,7 +275,7 @@
       z-index: 75;
     }
     #chatMessages {
-      max-height: 110px;
+      max-height: 105px;
       overflow-y: auto;
       font-size: 12px;
       margin-bottom: 6px;
@@ -329,7 +319,6 @@
   </style>
 </head>
 <body>
-  <!-- شاشة البداية وتسجيل الدخول -->
   <div id="loginOverlay">
     <div class="login-card">
       <h1>KIOKA 3D</h1>
@@ -349,7 +338,6 @@
     </div>
   </div>
 
-  <!-- عالم اللعبة ثلاثي الأبعاد -->
   <canvas id="gameCanvas"></canvas>
 
   <div id="hudRoot">
@@ -357,7 +345,7 @@
     <div id="toastMsg"></div>
 
     <div id="topStatus">
-      <div id="playerInfoText">اللاعب: — | الجزيرة: جزيرة البداية</div>
+      <div id="playerInfoText">اللاعب: — | الجزيرة: جزيرة البداية | النهار</div>
       <div id="quickCountsText" style="font-size:12px;color:#cbd5e1;margin-top:3px;">
         خشب: 0 | ورق: 0 | حجر: 0 | حبال: 0
       </div>
@@ -367,9 +355,13 @@
     <div id="leftBagDrawer">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <strong>حقيبة الـ 15 خانة</strong>
-        <span style="font-size:11px;color:#94a3b8;">اسحب أو اضغط للتنقل</span>
+        <span style="font-size:11px;color:#94a3b8;">اسحب أو انقل لخانات الـ 5</span>
       </div>
       <div id="bagGrid15"></div>
+      <div class="bag-actions">
+        <button id="moveToHotbarBtn" style="flex:1;">نقل المحدد إلى شريط الـ 5</button>
+        <button id="placePreviewBtn" style="flex:1;background:#16a34a;">تثبيت معاينة البناء</button>
+      </div>
       <div id="dropZone">اسحب أي غرض هنا أو اضغط لرميه في العالم</div>
     </div>
 
@@ -388,7 +380,7 @@
       <div class="craft-item">
         <div class="craft-info">
           <strong>فأس</strong>
-          <span>50 خشب + 50 حجر + 2 حبل (حجر فقط أعلى)</span>
+          <span>50 خشب + 50 حجر + 2 حبل (خشب فقط)</span>
         </div>
         <button data-craft="axe">صنع</button>
       </div>
@@ -396,7 +388,7 @@
       <div class="craft-item">
         <div class="craft-info">
           <strong>معول</strong>
-          <span>50 خشب + 50 حجر + 2 حبل (حجر فقط أعلى من الفأس)</span>
+          <span>50 خشب + 50 حجر + 2 حبل (حجر فقط)</span>
         </div>
         <button data-craft="pickaxe">صنع</button>
       </div>
@@ -404,7 +396,7 @@
       <div class="craft-item">
         <div class="craft-info">
           <strong>مخطط بناء</strong>
-          <span>المطلوب: 1 ورق (زر يمين للبناء بـ 5 خشب)</span>
+          <span>1 ورق (زر يمين للبناء بـ 5 خشب)</span>
         </div>
         <button data-craft="blueprint">صنع</button>
       </div>
@@ -415,8 +407,8 @@
       <div style="font-size:12px;color:#38bdf8;margin-bottom:6px;text-align:center;">
         اختر قطعة البناء (5 خشب)
       </div>
-      <button class="build-opt" data-piece="wall">جدار (5 خشب)</button>
       <button class="build-opt" data-piece="floor">أرضية (5 خشب)</button>
+      <button class="build-opt" data-piece="wall">جدار (5 خشب)</button>
       <button class="build-opt" data-piece="ceiling">سقف (5 خشب)</button>
       <button class="build-opt" data-piece="doorframe">إطار باب (5 خشب)</button>
       <button class="build-opt" data-piece="door">باب (5 خشب)</button>
