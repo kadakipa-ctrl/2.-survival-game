@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KIOKA - عالم البقاء الجماعي</title>
+  <title>KIOKA - جزر البقاء الجماعي</title>
   <style>
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      background: #0f172a;
+      background: #0b2545;
       color: #f8fafc;
       font-family: system-ui, -apple-system, sans-serif;
       overflow: hidden;
@@ -17,19 +17,19 @@
       display: block;
       width: 100vw;
       height: 100vh;
-      background: #1e3a2f;
+      background: #0b2545;
       cursor: crosshair;
     }
     .hud {
       position: fixed;
       top: 12px;
       left: 12px;
-      background: rgba(15, 23, 42, 0.88);
+      background: rgba(15, 23, 42, 0.9);
       border: 1px solid #334155;
       border-radius: 10px;
       padding: 10px 12px;
       z-index: 50;
-      min-width: 240px;
+      min-width: 245px;
     }
     .hud-row {
       display: flex;
@@ -100,7 +100,7 @@
       position: fixed;
       bottom: 12px;
       right: 12px;
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.88);
       border: 1px solid #334155;
       border-radius: 8px;
       padding: 8px 10px;
@@ -114,7 +114,7 @@
   <canvas id="gameCanvas"></canvas>
 
   <div class="hud">
-    <div><strong>KIOKA</strong> — دخول فوري جماعي</div>
+    <div><strong>KIOKA</strong> — جزر البقاء الجماعي</div>
     <div class="hud-row">
       <input id="nameInput" type="text" placeholder="اسمك في اللعبة..." maxlength="18" style="width:140px;" />
       <button id="saveNameBtn">حفظ الاسم</button>
@@ -178,7 +178,7 @@
   </div>
 
   <div class="hint">
-    الحركة: WASD أو الأسهم • تجميع/فتح باب: اضغط على المورد أو الباب • ريسبون تلقائي كل دقيقتين • لوحة الأدمن: F2
+    الحركة: WASD أو الأسهم • تجميع/فتح باب: اضغط على المورد أو الباب • ريسبون كل دقيقتين • الأدمن: F2
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
