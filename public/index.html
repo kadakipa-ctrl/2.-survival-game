@@ -1,169 +1,187 @@
 <!DOCTYPE html>
-<html lang="ar">
+<html lang="ar" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>KIOKA - لعبة البقاء أونلاين</title>
-<link rel="stylesheet" href="style.css">
-<style>
-  #startScreen{position:fixed;inset:0;background:linear-gradient(rgba(10,18,12,.78),rgba(10,18,12,.94)),url('thumb.jpg') center/cover;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;color:#fff;text-align:center;font-family:Tahoma,Arial}
-  #startScreen h1{font-size:60px;color:#e6c36a;margin:0 0 5px;text-shadow:0 5px 15px #000}
-  #welcomeTag{color:#82e0aa;font-size:15px;margin-bottom:15px;font-weight:bold}
-  .menu-box{background:rgba(20,32,24,.92);padding:22px;border-radius:14px;border:2px solid #e6c36a66;width:310px;box-sizing:border-box}
-  .menu-btn{width:100%;padding:12px;margin:6px 0;font-size:16px;font-weight:bold;border-radius:8px;border:none;cursor:pointer;color:#fff}
-  .btn-play{background:#27ae60}.btn-login{background:#2980b9}.btn-settings{background:#7f8c8d}
-  .sub-modal{display:none;text-align:right;direction:rtl}
-  .sub-modal label{display:block;font-size:13px;color:#e6c36a;margin-top:4px}
-  .sub-modal input,.sub-modal select{width:100%;box-sizing:border-box;padding:9px;margin:5px 0 10px;border-radius:6px;border:1px solid #e6c36a;background:#131f17;color:#fff}
-  #wakeScreen{display:none;position:fixed;inset:0;background:rgba(0,0,0,.3);flex-direction:column;align-items:center;justify-content:center;z-index:90;color:#fff}
-  #wakeBtn{padding:15px 40px;font-size:22px;font-weight:bold;border-radius:12px;border:2px solid #e6c36a;background:#19231ce6;color:#e6c36a;cursor:pointer}
-  #invBackdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:55}
-  #tribalsInv{position:fixed;top:46%;left:50%;transform:translate(-50%,-50%);width:760px;max-width:95vw;height:420px;background:#161d22f7;border:2px solid #e6c36a;border-radius:12px;z-index:60;color:#fff;display:flex;font-family:Tahoma,Arial;box-shadow:0 15px 40px #000}
-  .inv-half{width:52%;height:100%;padding:16px;box-sizing:border-box;direction:rtl}
-  .inv-right{width:48%;height:100%;padding:16px;box-sizing:border-box;overflow-y:auto;direction:rtl;border-right:2px solid #2c3e50}
-  .inv-title{font-size:15px;color:#e6c36a;border-bottom:1px solid #444;padding-bottom:6px;margin-bottom:12px;font-weight:bold}
-  #invGrid15{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:10px}
-  #tcGrid10{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
-  .inv-cell{aspect-ratio:1/1;background:#222d34;border:2px solid #455a64;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;cursor:grab;user-select:none}
-  .inv-cell:hover{border-color:#e6c36a;background:#2c3a43}
-  .inv-cell .c-icon{font-size:24px}.inv-cell .c-name{font-size:10px;color:#ccc;margin-top:2px}
-  .inv-cell .c-qty{position:absolute;bottom:2px;right:5px;font-size:11px;font-weight:bold;color:#82e0aa}
-  .craft-row{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.06);padding:8px;border-radius:6px;margin-bottom:7px;font-size:13px}
-  .craft-btn{background:#27ae60;color:#fff;border:none;padding:6px 12px;border-radius:5px;cursor:pointer;font-weight:bold}
-  .modal-box{display:none;position:fixed;top:46%;left:50%;transform:translate(-50%,-50%);width:360px;max-width:94vw;background:#182228fa;border:2px solid #e6c36a;border-radius:12px;padding:18px;z-index:70;color:#fff;text-align:center;direction:rtl;font-family:Tahoma,Arial;box-shadow:0 15px 40px #000}
-  #pinInput{width:180px;padding:10px;font-size:24px;letter-spacing:8px;text-align:center;background:#111;color:#82e0aa;border:2px solid #e6c36a;border-radius:8px;margin:12px 0}
-  #targetHpBox{display:none;position:fixed;top:42%;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#f1c40f;padding:5px 14px;border-radius:8px;font-size:14px;font-weight:bold;z-index:15;pointer-events:none}
-  #hpContainer{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);width:240px;height:22px;background:rgba(0,0,0,.6);border:2px solid #fff;border-radius:10px;overflow:hidden;z-index:10}
-  #hpBar{width:100%;height:100%;background:#e74c3c}#hpText{position:absolute;inset:0;color:#fff;font-size:13px;font-weight:bold;text-align:center;line-height:20px}
-  #chatBox{position:fixed;bottom:20px;left:20px;width:280px;z-index:20}
-  #chatMessages{height:110px;overflow-y:auto;background:rgba(0,0,0,.55);color:#fff;padding:8px;border-radius:8px 8px 0 0;font-size:13px;text-align:right;direction:rtl}
-  #chatInput{width:100%;box-sizing:border-box;padding:8px;border:none;border-radius:0 0 8px 8px;background:#141e14e6;color:#fff;outline:none;direction:rtl}
-  #buildWheel{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:320px;height:320px;border-radius:50%;background:#0f1923eb;border:4px solid #3498db;z-index:50}
-  .wheel-item{position:absolute;width:68px;height:68px;border-radius:50%;background:#1e2d3d;border:2px solid #5dade2;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-size:10px;font-weight:bold;text-align:center}
-  .wheel-item span{font-size:18px}
-  #w-foundation{top:8px;left:126px}#w-wall{top:42px;right:24px}#w-window{top:138px;right:8px}#w-door{bottom:30px;right:35px}#w-wooddoor{bottom:30px;left:35px}#w-roof{top:138px;left:8px}#w-tc{top:42px;left:24px}
-  #wheelCenter{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#85c1e9;font-size:12px;font-weight:bold;text-align:center}
-  #buildProgressWrap{display:none;position:fixed;top:56%;left:50%;transform:translateX(-50%);width:180px;height:12px;background:rgba(0,0,0,.7);border:2px solid #3498db;border-radius:8px;overflow:hidden;z-index:30}
-  #buildProgressBar{width:0%;height:100%;background:#3498db}
-  #hotbar{z-index:75 !important}
-  .slot .h-qty{position:absolute;bottom:2px;right:4px;font-size:11px;color:#82e0aa;font-weight:bold}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KIOKA - عالم البقاء الجماعي</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      background: #1e3a2f;
+      cursor: crosshair;
+    }
+    .hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px 12px;
+      z-index: 50;
+      min-width: 240px;
+    }
+    .hud-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+    button, input, select {
+      border-radius: 6px;
+      border: 1px solid #475569;
+      padding: 6px 8px;
+      font-size: 13px;
+    }
+    button {
+      background: #2563eb;
+      color: #fff;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    input, select {
+      background: #0f172a;
+      color: #fff;
+    }
+    #chatBox {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      width: 320px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 10px;
+      z-index: 50;
+    }
+    #chatMessages {
+      max-height: 150px;
+      overflow-y: auto;
+      font-size: 13px;
+      margin-bottom: 8px;
+      line-height: 1.5;
+    }
+    #chatForm {
+      display: flex;
+      gap: 6px;
+    }
+    #chatInput { flex: 1; }
+    #adminToggleBtn {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 9999;
+      background: #dc2626;
+    }
+    #adminPanel {
+      display: none;
+      position: fixed;
+      top: 52px;
+      right: 12px;
+      width: 275px;
+      background: #161922;
+      color: #fff;
+      border: 1px solid #384152;
+      border-radius: 8px;
+      padding: 12px;
+      z-index: 9999;
+    }
+    .hint {
+      position: fixed;
+      bottom: 12px;
+      right: 12px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: #cbd5e1;
+      z-index: 40;
+    }
+  </style>
 </head>
 <body>
-<div id="startScreen">
-  <h1>KIOKA</h1><div id="welcomeTag">مرحباً بك في الجزيرة</div>
-  <div class="menu-box" id="mainMenuBox">
-    <button class="menu-btn btn-play" onclick="startGame()">▶ دخول إلى اللعبة</button>
-    <button class="menu-btn btn-login" onclick="openMenuTab('loginBox')">👤 اسم اللاعب</button>
-    <button class="menu-btn btn-settings" onclick="openMenuTab('settingsBox')">⚙️ الإعدادات</button>
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="hud">
+    <div><strong>KIOKA</strong> — دخول فوري جماعي</div>
+    <div class="hud-row">
+      <input id="nameInput" type="text" placeholder="اسمك في اللعبة..." maxlength="18" style="width:140px;" />
+      <button id="saveNameBtn">حفظ الاسم</button>
+    </div>
+    <div id="invDisplay" style="margin-top:8px;font-size:13px;">
+      خشب: 0 | ورق: 0 | حجر: 0
+    </div>
+    <div class="hud-row">
+      <button id="buildFloorBtn">بناء أرضية (1 خشب)</button>
+      <button id="buildWallBtn">بناء جدار (1 خشب)</button>
+    </div>
+    <div class="hud-row">
+      <input id="doorCodeInput" type="text" maxlength="5" placeholder="رمز باب 5 أرقام" style="width:125px;" />
+      <button id="createDoorBtn">باب مقفل (1 خشب)</button>
+    </div>
+    <div id="doorMsg" style="margin-top:6px;font-size:12px;color:#93c5fd;"></div>
   </div>
-  <div class="menu-box sub-modal" id="loginBox">
-    <label>اسم اللاعب:</label>
-    <input type="text" id="loginUser" maxlength="15" placeholder="اكتب اسمك هنا">
-    <button class="menu-btn btn-play" onclick="saveNameAndStart()">حفظ ودخول</button>
-    <button class="menu-btn btn-settings" onclick="openMenuTab('mainMenuBox')">رجوع</button>
+
+  <button id="adminToggleBtn">أدمن (F2)</button>
+
+  <div id="adminPanel">
+    <div id="adminLoginBox">
+      <p style="margin:0 0 8px;font-size:13px;">دخول الأدمن:</p>
+      <input id="adminCodeInput" type="password" placeholder="أدخل رمز الأدمن" style="width:100%;margin-bottom:8px;" />
+      <button id="adminLoginBtn" style="width:100%;">تفعيل الأدمن</button>
+    </div>
+
+    <div id="adminControlsBox" style="display:none;">
+      <p style="margin:0 0 8px;font-size:13px;color:#4ade80;">وضع الأدمن نشط</p>
+
+      <button id="adminRespawnBtn" style="width:100%;margin-bottom:8px;">
+        ريسبون فوري (شجر/خشب/ورق/حجر)
+      </button>
+
+      <input id="adminAnnounceInput" type="text" placeholder="رسالة إعلان للجميع..." style="width:100%;margin-bottom:6px;" />
+      <button id="adminAnnounceBtn" style="width:100%;margin-bottom:10px;">إرسال إعلان</button>
+
+      <div style="display:flex;gap:6px;margin-bottom:6px;">
+        <select id="adminItemSelect" style="flex:1;">
+          <option value="wood">خشب</option>
+          <option value="leaf">ورق</option>
+          <option value="stone">حجر</option>
+        </select>
+        <input id="adminAmountInput" type="number" value="1" min="1" max="20" style="width:65px;" />
+      </div>
+      <button id="adminGiveBtn" style="width:100%;margin-bottom:10px;">إعطاء موارد لنفسي</button>
+
+      <input id="adminKickIdInput" type="text" placeholder="معرف لاعب للطرد (Socket ID)" style="width:100%;margin-bottom:6px;" />
+      <button id="adminKickBtn" style="width:100%;">طرد لاعب</button>
+    </div>
+
+    <p id="adminStatusMsg" style="margin:8px 0 0;font-size:12px;color:#facc15;"></p>
   </div>
-  <div class="menu-box sub-modal" id="settingsBox">
-    <label>جودة الرسوميات:</label><select id="gfxQuality"><option value="high">عالية</option><option value="medium">متوسطة</option><option value="low">منخفضة</option></select>
-    <label>حساسية الفأرة:</label><input type="range" id="mouseSens" min="0.3" max="2.5" step="0.1" value="1.0">
-    <button class="menu-btn btn-play" onclick="applySettings()">تطبيق</button>
-    <button class="menu-btn btn-settings" onclick="openMenuTab('mainMenuBox')">رجوع</button>
+
+  <div id="chatBox">
+    <div id="chatMessages"></div>
+    <form id="chatForm">
+      <input id="chatInput" type="text" placeholder="اكتب رسالة واضغط Enter..." autocomplete="off" />
+      <button type="submit">إرسال</button>
+    </form>
   </div>
-</div>
-<div id="wakeScreen"><p style="font-size:20px;text-shadow:1px 1px 4px #000">أنت مستلقٍ على شاطئ KIOKA وتنظر للسماء...</p><button id="wakeBtn" onclick="wakeUpPlayer()">👁️ استيقظ</button></div>
 
-<div id="invBackdrop" ondragover="event.preventDefault()" ondrop="dropToGround(event)">
-  <div id="tribalsInv" ondragover="event.stopPropagation()" ondrop="event.stopPropagation()">
-    <div class="inv-half"><div class="inv-title">🎒 حقيبتك (15 خانة)</div><div id="invGrid15"></div></div>
-    <div class="inv-right"><div class="inv-title">🔨 الصناعة</div><div id="craftItemsList"></div></div>
+  <div class="hint">
+    الحركة: WASD أو الأسهم • تجميع/فتح باب: اضغط على المورد أو الباب • ريسبون تلقائي كل دقيقتين • لوحة الأدمن: F2
   </div>
-</div>
 
-<div id="tcModal" class="modal-box" style="text-align:right">
-  <h3 style="margin:0 0 6px;color:#e6c36a">🧰 صندوق حماية البيت (10 خانات)</h3>
-  <p id="tcOwnerText" style="font-size:12px;color:#82e0aa;margin:0 0 6px"></p>
-  <div id="tcGrid10"></div>
-  <p id="tcStoneText" style="font-size:13px;color:#f1c40f"></p>
-  <button class="menu-btn btn-settings" onclick="closeTcModal()">إغلاق</button>
-</div>
-
-<div id="pinModal" class="modal-box">
-  <h3 id="pinTitle" style="margin:0;color:#e6c36a">🔒 أدخل الرمز السري (5 أرقام)</h3>
-  <input type="password" id="pinInput" maxlength="5" placeholder="•••••" oninput="this.value=this.value.replace(/[^0-9]/g,'')">
-  <p id="pinError" style="color:#e74c3c;font-size:13px;margin:4px 0"></p>
-  <button class="menu-btn btn-play" onclick="submitPinCode()">تأكيد</button>
-  <button class="menu-btn btn-settings" onclick="closePinModal()">إلغاء</button>
-</div>
-<div id="targetHpBox"></div>
-
-<div id="hud">
-  <div id="crosshair">+</div><div id="instructions">Tab للحقيبة | E للتفاعل/الفتح | Enter للدردشة | 1-5 للأدوات</div>
-  <div id="hpContainer"><div id="hpBar"></div><div id="hpText">HP: 100 / 100</div></div>
-  <div id="hotbar">
-    <div class="slot selected" id="slot1" ondragover="event.preventDefault()" ondrop="dropToSlot('bar',0)"><span id="icon1">🪨</span><span class="h-qty" id="qty1"></span><small>1</small></div>
-    <div class="slot" id="slot2" ondragover="event.preventDefault()" ondrop="dropToSlot('bar',1)"><span id="icon2"></span><span class="h-qty" id="qty2"></span><small>2</small></div>
-    <div class="slot" id="slot3" ondragover="event.preventDefault()" ondrop="dropToSlot('bar',2)"><span id="icon3"></span><span class="h-qty" id="qty3"></span><small>3</small></div>
-    <div class="slot" id="slot4" ondragover="event.preventDefault()" ondrop="dropToSlot('bar',3)"><span id="icon4"></span><span class="h-qty" id="qty4"></span><small>4</small></div>
-    <div class="slot" id="slot5" ondragover="event.preventDefault()" ondrop="dropToSlot('bar',4)"><span id="icon5"></span><span class="h-qty" id="qty5"></span><small>5</small></div>
-  </div>
-</div>
-
-<div id="buildWheel">
-  <div id="wheelCenter">اختر القطعة</div>
-  <div class="wheel-item" id="w-foundation" onclick="selectBlueprint('foundation')"><span>🟫</span>أرضية</div>
-  <div class="wheel-item" id="w-wall" onclick="selectBlueprint('wall')"><span>🧱</span>جدار</div>
-  <div class="wheel-item" id="w-window" onclick="selectBlueprint('window')"><span>🪟</span>نافذة</div>
-  <div class="wheel-item" id="w-door" onclick="selectBlueprint('door')"><span>🚪</span>إطار باب</div>
-  <div class="wheel-item" id="w-wooddoor" onclick="selectBlueprint('wooddoor')"><span>🪵</span>باب خشبي</div>
-  <div class="wheel-item" id="w-roof" onclick="selectBlueprint('roof')"><span>⛺</span>سقف</div>
-  <div class="wheel-item" id="w-tc" onclick="selectBlueprint('tc')"><span>🧰</span>تول بوكس</div>
-</div>
-<div id="buildProgressWrap"><div id="buildProgressBar"></div></div>
-<div id="chatBox"><div id="chatMessages"></div><input type="text" id="chatInput" placeholder="اضغط Enter للكتابة..."></div>
-
-<script>
-  window.myPlayerName = localStorage.getItem("kioka_name") || "";
-  window.mouseSensitivity = parseFloat(localStorage.getItem("kioka_sens") || "1.0");
-  document.getElementById("mouseSens").value = window.mouseSensitivity;
-  if (window.myPlayerName) {
-    document.getElementById("loginUser").value = window.myPlayerName;
-    document.getElementById("welcomeTag").innerText = "أهلاً بك يا: " + window.myPlayerName;
-  }
-
-  function openMenuTab(b) {
-    ["mainMenuBox", "loginBox", "settingsBox"].forEach(i => {
-      document.getElementById(i).style.display = (i === b) ? "block" : "none";
-    });
-  }
-
-  function startGame() {
-    if (!window.myPlayerName) {
-      window.myPlayerName = "لاعب_" + Math.floor(100 + Math.random() * 900);
-      localStorage.setItem("kioka_name", window.myPlayerName);
-    }
-    document.getElementById("startScreen").style.display = "none";
-    if (window.enterSleepState) window.enterSleepState();
-  }
-
-  function saveNameAndStart() {
-    const val = document.getElementById("loginUser").value.trim();
-    if (val) {
-      window.myPlayerName = val;
-      localStorage.setItem("kioka_name", val);
-      document.getElementById("welcomeTag").innerText = "أهلاً بك يا: " + val;
-    }
-    startGame();
-  }
-
-  function applySettings() {
-    window.mouseSensitivity = parseFloat(document.getElementById("mouseSens").value);
-    localStorage.setItem("kioka_sens", String(window.mouseSensitivity));
-    if (window.setGraphicsQuality) window.setGraphicsQuality(document.getElementById("gfxQuality").value);
-    openMenuTab("mainMenuBox");
-  }
-</script>
-<script src="/socket.io/socket.io.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="game.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="game.js"></script>
 </body>
 </html>
