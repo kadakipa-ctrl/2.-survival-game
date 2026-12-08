@@ -3,115 +3,296 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KIOKA - منظور أول وجزر البقاء</title>
+  <title>KIOKA 3D - منظور الشخص الأول</title>
   <style>
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      background: #081c36;
+      overflow: hidden;
+      background: #06182c;
       color: #f8fafc;
       font-family: system-ui, -apple-system, sans-serif;
-      overflow: hidden;
+      user-select: none;
     }
     #gameCanvas {
       display: block;
       width: 100vw;
       height: 100vh;
-      background: #081c36;
-      cursor: crosshair;
     }
-    .hud {
+
+    /* شاشة البداية وتسجيل الدخول */
+    #loginOverlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at top, #0f3d68, #051120 75%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+    }
+    .login-card {
+      width: 360px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid #38bdf8;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .login-card h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      color: #38bdf8;
+      text-align: center;
+    }
+    .login-card p {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: #cbd5e1;
+      text-align: center;
+    }
+    .field {
+      margin-bottom: 12px;
+    }
+    .field label {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 5px;
+      color: #e2e8f0;
+    }
+    input, select, button {
+      border-radius: 8px;
+      border: 1px solid #475569;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    input, select {
+      width: 100%;
+      background: #0f172a;
+      color: #fff;
+    }
+    button {
+      background: #0284c7;
+      color: #fff;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    button:hover { background: #0369a1; }
+    #enterGameBtn {
+      width: 100%;
+      padding: 10px;
+      font-size: 15px;
+      margin-top: 6px;
+    }
+    #loginError {
+      color: #f87171;
+      font-size: 12px;
+      margin-top: 8px;
+      min-height: 18px;
+      text-align: center;
+    }
+
+    /* واجهة اللعب بعد الدخول */
+    #hudRoot {
+      display: none;
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+    }
+    #hudRoot > * { pointer-events: auto; }
+
+    #crosshair {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      width: 10px;
+      height: 10px;
+      margin-left: -5px;
+      margin-top: -5px;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      border-radius: 50%;
+      pointer-events: none !important;
+      z-index: 60;
+    }
+
+    #topStatus {
       position: fixed;
       top: 12px;
       left: 12px;
-      background: rgba(15, 23, 42, 0.92);
+      background: rgba(15, 23, 42, 0.88);
       border: 1px solid #334155;
       border-radius: 10px;
-      padding: 10px 12px;
-      z-index: 50;
-      width: 285px;
-    }
-    .hud-row {
-      display: flex;
-      gap: 6px;
-      margin-top: 6px;
-      flex-wrap: wrap;
-    }
-    button, input, select {
-      border-radius: 6px;
-      border: 1px solid #475569;
-      padding: 6px 8px;
+      padding: 8px 12px;
       font-size: 13px;
     }
-    button {
-      background: #2563eb;
-      color: #fff;
-      cursor: pointer;
+
+    /* شريط الخانات الخمس السفلي */
+    #hotbar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #475569;
+      border-radius: 12px;
+      padding: 8px;
+      z-index: 70;
     }
-    button:hover { background: #1d4ed8; }
-    input, select {
+    .hot-slot {
+      width: 72px;
+      height: 68px;
       background: #0f172a;
-      color: #fff;
+      border: 2px solid #334155;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
     }
-    #bagGrid {
+    .hot-slot.active {
+      border-color: #facc15;
+      box-shadow: 0 0 10px rgba(250, 204, 21, 0.45);
+    }
+    .slot-key {
+      position: absolute;
+      top: 3px;
+      right: 6px;
+      font-size: 10px;
+      color: #94a3b8;
+    }
+    .slot-title {
+      font-size: 12px;
+      font-weight: bold;
+    }
+    .slot-sub {
+      font-size: 11px;
+      color: #4ade80;
+    }
+
+    /* حقيبة الـ 15 خانة من اليسار عند ضغط Tab */
+    #leftBagDrawer {
+      display: none;
+      position: fixed;
+      top: 64px;
+      left: 12px;
+      width: 340px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid #38bdf8;
+      border-radius: 12px;
+      padding: 12px;
+      z-index: 90;
+    }
+    #bagGrid15 {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
-      gap: 5px;
+      gap: 6px;
       margin-top: 8px;
     }
-    .bag-slot {
+    .bag15-cell {
+      height: 58px;
       background: #0f172a;
       border: 1px solid #475569;
-      border-radius: 6px;
-      padding: 4px 3px;
-      min-height: 46px;
+      border-radius: 8px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       font-size: 11px;
-      cursor: pointer;
-      user-select: none;
+      cursor: grab;
     }
-    .bag-slot.selected {
+    .bag15-cell.selected {
       border-color: #facc15;
-      box-shadow: 0 0 0 1px #facc15;
     }
-    .slot-num {
-      font-size: 9px;
-      color: #94a3b8;
+    #dropZone {
+      margin-top: 10px;
+      padding: 10px;
+      border: 2px dashed #f87171;
+      border-radius: 8px;
+      text-align: center;
+      font-size: 12px;
+      color: #fca5a5;
+      background: rgba(127, 29, 29, 0.25);
     }
-    .slot-name {
-      font-weight: bold;
-      color: #f8fafc;
+
+    /* قائمة الصنع من اليمين عند ضغط Tab */
+    #rightCraftDrawer {
+      display: none;
+      position: fixed;
+      top: 64px;
+      right: 12px;
+      width: 320px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid #facc15;
+      border-radius: 12px;
+      padding: 12px;
+      z-index: 90;
     }
-    .slot-count {
-      font-size: 10px;
-      color: #4ade80;
+    .craft-item {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 8px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
+    .craft-info strong {
+      display: block;
+      font-size: 13px;
+    }
+    .craft-info span {
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    /* قائمة اختيار قطعة البناء عند النقر بزر الفأرة الأيمن وبحوزتك مخطط بناء */
+    #buildWheel {
+      display: none;
+      position: fixed;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid #38bdf8;
+      border-radius: 10px;
+      padding: 8px;
+      z-index: 120;
+      min-width: 175px;
+    }
+    .build-opt {
+      display: block;
+      width: 100%;
+      margin-bottom: 5px;
+      text-align: right;
+      background: #1e293b;
+    }
+    .build-opt:last-child { margin-bottom: 0; }
+    .build-opt:hover { background: #0284c7; }
+
+    /* دردشة وأدمن */
     #chatBox {
       position: fixed;
-      bottom: 12px;
+      bottom: 14px;
       left: 12px;
-      width: 320px;
-      background: rgba(15, 23, 42, 0.92);
+      width: 290px;
+      background: rgba(15, 23, 42, 0.9);
       border: 1px solid #334155;
       border-radius: 10px;
-      padding: 10px;
-      z-index: 50;
+      padding: 8px;
+      z-index: 75;
     }
     #chatMessages {
-      max-height: 140px;
+      max-height: 110px;
       overflow-y: auto;
-      font-size: 13px;
-      margin-bottom: 8px;
-      line-height: 1.5;
+      font-size: 12px;
+      margin-bottom: 6px;
     }
-    #chatForm {
-      display: flex;
-      gap: 6px;
-    }
+    #chatForm { display: flex; gap: 6px; }
     #chatInput { flex: 1; }
+
     #adminToggleBtn {
       position: fixed;
       top: 12px;
@@ -124,102 +305,166 @@
       position: fixed;
       top: 52px;
       right: 12px;
-      width: 275px;
+      width: 265px;
       background: #161922;
-      color: #fff;
       border: 1px solid #384152;
       border-radius: 8px;
       padding: 12px;
       z-index: 9999;
     }
-    .hint {
+    #toastMsg {
       position: fixed;
-      bottom: 12px;
-      right: 12px;
-      background: rgba(15, 23, 42, 0.88);
-      border: 1px solid #334155;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #facc15;
+      color: #fef08a;
+      padding: 6px 14px;
       border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 12px;
-      color: #cbd5e1;
-      z-index: 40;
+      font-size: 13px;
+      z-index: 110;
+      display: none;
     }
   </style>
 </head>
 <body>
+  <!-- شاشة البداية وتسجيل الدخول -->
+  <div id="loginOverlay">
+    <div class="login-card">
+      <h1>KIOKA 3D</h1>
+      <p>تسجيل الدخول لبدء البقاء في عالم الجزر ثلاثي الأبعاد</p>
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginName">اسم اللاعب</label>
+          <input id="loginName" type="text" placeholder="أدخل اسمك..." maxlength="18" required />
+        </div>
+        <div class="field">
+          <label for="loginPass">كلمة المرور</label>
+          <input id="loginPass" type="password" placeholder="أدخل كلمة المرور..." required />
+        </div>
+        <button id="enterGameBtn" type="submit">دخول إلى الجزيرة</button>
+        <div id="loginError"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- عالم اللعبة ثلاثي الأبعاد -->
   <canvas id="gameCanvas"></canvas>
 
-  <div class="hud">
-    <div><strong>KIOKA</strong> — منظور أول (بدون موارد بالبداية)</div>
-    <div class="hud-row">
-      <input id="nameInput" type="text" placeholder="اسمك في اللعبة..." maxlength="18" style="width:155px;" />
-      <button id="saveNameBtn">حفظ الاسم</button>
-    </div>
-    <div id="invDisplay" style="margin-top:8px;font-size:12px;">
-      خشب: 0 | ورق: 0 | حجر: 0
-    </div>
-    <div style="margin-top:6px;font-size:12px;color:#cbd5e1;">حقيبة (15 خانة — اسحب أو اضغط للنقل):</div>
-    <div id="bagGrid"></div>
-    <div class="hud-row">
-      <button id="buildFloorBtn">أرضية (1 خشب)</button>
-      <button id="buildWallBtn">جدار (1 خشب)</button>
-    </div>
-    <div class="hud-row">
-      <input id="doorCodeInput" type="text" maxlength="5" placeholder="رمز باب 5 أرقام" style="width:125px;" />
-      <button id="createDoorBtn">باب (1 خشب)</button>
-    </div>
-    <div id="doorMsg" style="margin-top:6px;font-size:12px;color:#93c5fd;"></div>
-  </div>
+  <div id="hudRoot">
+    <div id="crosshair"></div>
+    <div id="toastMsg"></div>
 
-  <button id="adminToggleBtn">أدمن (F2)</button>
-
-  <div id="adminPanel">
-    <div id="adminLoginBox">
-      <p style="margin:0 0 8px;font-size:13px;">دخول الأدمن:</p>
-      <input id="adminCodeInput" type="password" placeholder="أدخل رمز الأدمن" style="width:100%;margin-bottom:8px;" />
-      <button id="adminLoginBtn" style="width:100%;">تفعيل الأدمن</button>
-    </div>
-
-    <div id="adminControlsBox" style="display:none;">
-      <p style="margin:0 0 8px;font-size:13px;color:#4ade80;">وضع الأدمن نشط</p>
-
-      <button id="adminRespawnBtn" style="width:100%;margin-bottom:8px;">
-        ريسبون فوري (شجر/خشب/ورق/حجر)
-      </button>
-
-      <input id="adminAnnounceInput" type="text" placeholder="رسالة إعلان للجميع..." style="width:100%;margin-bottom:6px;" />
-      <button id="adminAnnounceBtn" style="width:100%;margin-bottom:10px;">إرسال إعلان</button>
-
-      <div style="display:flex;gap:6px;margin-bottom:6px;">
-        <select id="adminItemSelect" style="flex:1;">
-          <option value="wood">خشب</option>
-          <option value="leaf">ورق</option>
-          <option value="stone">حجر</option>
-        </select>
-        <input id="adminAmountInput" type="number" value="1" min="1" max="20" style="width:65px;" />
+    <div id="topStatus">
+      <div id="playerInfoText">اللاعب: — | الجزيرة: جزيرة البداية</div>
+      <div id="quickCountsText" style="font-size:12px;color:#cbd5e1;margin-top:3px;">
+        خشب: 0 | ورق: 0 | حجر: 0 | حبال: 0
       </div>
-      <button id="adminGiveBtn" style="width:100%;margin-bottom:10px;">إعطاء موارد لنفسي</button>
-
-      <input id="adminKickIdInput" type="text" placeholder="معرف لاعب للطرد (Socket ID)" style="width:100%;margin-bottom:6px;" />
-      <button id="adminKickBtn" style="width:100%;">طرد لاعب</button>
     </div>
 
-    <p id="adminStatusMsg" style="margin:8px 0 0;font-size:12px;color:#facc15;"></p>
-  </div>
+    <!-- حقيبة 15 خانة من اليسار عند ضغط Tab -->
+    <div id="leftBagDrawer">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>حقيبة الـ 15 خانة</strong>
+        <span style="font-size:11px;color:#94a3b8;">اسحب أو اضغط للتنقل</span>
+      </div>
+      <div id="bagGrid15"></div>
+      <div id="dropZone">اسحب أي غرض هنا أو خارجه لرميه في العالم</div>
+    </div>
 
-  <div id="chatBox">
-    <div id="chatMessages"></div>
-    <form id="chatForm">
-      <input id="chatInput" type="text" placeholder="اكتب رسالة واضغط Enter..." autocomplete="off" />
-      <button type="submit">إرسال</button>
-    </form>
-  </div>
+    <!-- قائمة الصنع من اليمين عند ضغط Tab -->
+    <div id="rightCraftDrawer">
+      <strong style="display:block;margin-bottom:8px;color:#facc15;">قائمة الصنع (Tab)</strong>
 
-  <div class="hint">
-    الحركة: WASD أو الأسهم • الماوس يحدد اتجاه المنظور الأول • اضغط على الشجر/الحجر للتجميع • حقيبة 15 خانة • الأدمن: F2
+      <div class="craft-item">
+        <div class="craft-info">
+          <strong>حبل</strong>
+          <span>المطلوب: 2 ورق</span>
+        </div>
+        <button data-craft="rope">صنع</button>
+      </div>
+
+      <div class="craft-item">
+        <div class="craft-info">
+          <strong>فأس</strong>
+          <span>50 خشب + 50 حجر + 2 حبل (حجر فقط أعلى)</span>
+        </div>
+        <button data-craft="axe">صنع</button>
+      </div>
+
+      <div class="craft-item">
+        <div class="craft-info">
+          <strong>معول</strong>
+          <span>50 خشب + 50 حجر + 2 حبل (حجر فقط أعلى من الفأس)</span>
+        </div>
+        <button data-craft="pickaxe">صنع</button>
+      </div>
+
+      <div class="craft-item">
+        <div class="craft-info">
+          <strong>مخطط بناء</strong>
+          <span>المطلوب: 1 ورق (زر يمين للبناء بـ 5 خشب)</span>
+        </div>
+        <button data-craft="blueprint">صنع</button>
+      </div>
+    </div>
+
+    <!-- قائمة البناء بالزر الأيمن عند حمل مخطط بناء -->
+    <div id="buildWheel">
+      <div style="font-size:12px;color:#38bdf8;margin-bottom:6px;text-align:center;">
+        اختر قطعة البناء (5 خشب)
+      </div>
+      <button class="build-opt" data-piece="wall">جدار (5 خشب)</button>
+      <button class="build-opt" data-piece="floor">أرضية (5 خشب)</button>
+      <button class="build-opt" data-piece="ceiling">سقف (5 خشب)</button>
+      <button class="build-opt" data-piece="doorframe">إطار باب (5 خشب)</button>
+      <button class="build-opt" data-piece="door">باب (5 خشب)</button>
+    </div>
+
+    <!-- شريط الخانات الخمس السفلي -->
+    <div id="hotbar"></div>
+
+    <!-- الدردشة -->
+    <div id="chatBox">
+      <div id="chatMessages"></div>
+      <form id="chatForm">
+        <input id="chatInput" type="text" placeholder="رسالة..." autocomplete="off" />
+        <button type="submit">إرسال</button>
+      </form>
+    </div>
+
+    <!-- زر ولوحة الأدمن F2 -->
+    <button id="adminToggleBtn">أدمن (F2)</button>
+    <div id="adminPanel">
+      <div id="adminLoginBox">
+        <p style="margin:0 0 8px;font-size:13px;">دخول الأدمن:</p>
+        <input id="adminCodeInput" type="password" placeholder="رمز الأدمن" style="margin-bottom:8px;" />
+        <button id="adminLoginBtn" style="width:100%;">تفعيل الأدمن</button>
+      </div>
+      <div id="adminControlsBox" style="display:none;">
+        <p style="margin:0 0 8px;font-size:13px;color:#4ade80;">وضع الأدمن نشط</p>
+        <button id="adminRespawnBtn" style="width:100%;margin-bottom:8px;">ريسبون فوري للموارد</button>
+        <input id="adminAnnounceInput" type="text" placeholder="إعلان عام..." style="margin-bottom:6px;" />
+        <button id="adminAnnounceBtn" style="width:100%;margin-bottom:8px;">إرسال إعلان</button>
+        <div style="display:flex;gap:6px;margin-bottom:6px;">
+          <select id="adminItemSelect" style="flex:1;">
+            <option value="wood">خشب</option>
+            <option value="leaf">ورق</option>
+            <option value="stone">حجر</option>
+          </select>
+          <input id="adminAmountInput" type="number" value="50" min="1" max="200" style="width:70px;" />
+        </div>
+        <button id="adminGiveBtn" style="width:100%;margin-bottom:8px;">إعطاء موارد لنفسي</button>
+        <input id="adminKickIdInput" type="text" placeholder="Socket ID للطرد" style="margin-bottom:6px;" />
+        <button id="adminKickBtn" style="width:100%;">طرد لاعب</button>
+      </div>
+      <p id="adminStatusMsg" style="margin:8px 0 0;font-size:12px;color:#facc15;"></p>
+    </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
