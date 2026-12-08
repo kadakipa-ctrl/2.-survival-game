@@ -45,7 +45,6 @@ function appendChat(html) {
   box.scrollTop = box.scrollHeight;
 }
 
-// الاسم والدردشة
 document.getElementById("saveNameBtn")?.addEventListener("click", () => {
   const val = (document.getElementById("nameInput")?.value || "").trim();
   if (val) socket.emit("player:rename", val);
@@ -60,7 +59,6 @@ document.getElementById("chatForm")?.addEventListener("submit", (e) => {
   input.value = "";
 });
 
-// البناء والأبواب المقفلة برمز 5 أرقام
 document.getElementById("buildFloorBtn")?.addEventListener("click", () => {
   if ((inventory.wood || 0) < 1) return;
   inventory.wood -= 1;
@@ -95,7 +93,6 @@ document.getElementById("createDoorBtn")?.addEventListener("click", () => {
   codeInput.value = "";
 });
 
-// النقر على الموارد للتجميع أو على الأبواب لإدخال رمز 5 أرقام
 canvas.addEventListener("click", (e) => {
   const rect = canvas.getBoundingClientRect();
   const mx = e.clientX - rect.left;
@@ -124,7 +121,6 @@ canvas.addEventListener("click", (e) => {
   }
 });
 
-// استقبال بيانات العالم
 socket.on("world:init", (data) => {
   selfId = data.selfId;
   players = data.players || {};
@@ -175,7 +171,6 @@ socket.on("door:status", (st) => {
   if (el) el.textContent = st.message || "";
 });
 
-// لوحة الأدمن (F2)
 const adminToggleBtn = document.getElementById("adminToggleBtn");
 const adminPanel = document.getElementById("adminPanel");
 const adminLoginBox = document.getElementById("adminLoginBox");
@@ -252,7 +247,6 @@ socket.on("admin:kicked", (msg) => {
   window.location.reload();
 });
 
-// حلقة الحركة والرسم
 let lastEmit = 0;
 function loop(now) {
   const me = players[selfId];
@@ -277,13 +271,11 @@ function loop(now) {
   ctx.save();
   ctx.translate(-camX, -camY);
 
-  // المباني
   for (const s of structures) {
     ctx.fillStyle = s.kind === "wall" ? "#92400e" : "#a16207";
     ctx.fillRect(s.x - 18, s.y - 18, 36, 36);
   }
 
-  // الأبواب المقفلة
   for (const d of doors) {
     ctx.fillStyle = d.isOpen ? "#22c55e" : "#ef4444";
     ctx.fillRect(d.x - 16, d.y - 20, 32, 40);
@@ -293,7 +285,6 @@ function loop(now) {
     ctx.fillText(d.isOpen ? "مفتوح" : "مقفل", d.x, d.y - 25);
   }
 
-  // الموارد (شجر، خشب، ورق، حجر)
   const resColors = {
     tree: "#15803d",
     wood: "#b45309",
@@ -320,7 +311,6 @@ function loop(now) {
     ctx.fillText(resLabels[r.type] || r.type, r.x, r.y + 24);
   }
 
-  // اللاعبون
   Object.values(players).forEach((p) => {
     ctx.fillStyle = p.color || "#38bdf8";
     ctx.beginPath();
