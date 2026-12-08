@@ -10,16 +10,57 @@ function resizeCanvas() {
 resizeCanvas();
 window.addEventListener("resize", resizeCanvas);
 
-// تكبير عام للعالم والمنظور الشخصي
-const WORLD_SCALE = 1.45;
-const PLAYER_SPEED = 4.5;
+// إعدادات المنظور الأول والحركة
+const FIRST_PERSON_ZOOM = 1.65;
+const PLAYER_SPEED = 4.6;
+const MAX_SLOTS = 15;
 
-// جزر كبيرة ومتنوعة في العالم
+// جزر متباعدة بوضوح في البحر مع هضاب/مرتفعات
 const islands = [
-  { id: "isl-1", name: "جزيرة البداية", x: 520, y: 450, rx: 360, ry: 250, color: "#2d6a4f", border: "#74c69d" },
-  { id: "isl-2", name: "جزيرة الغابة", x: 1180, y: 420, rx: 330, ry: 230, color: "#2b6cb0", border: "#90cdf4" },
-  { id: "isl-3", name: "جزيرة الصخور", x: 860, y: 920, rx: 380, ry: 240, color: "#4a5568", border: "#cbd5e0" },
-  { id: "isl-4", name: "جزيرة الواحة", x: 1450, y: 880, rx: 310, ry: 210, color: "#2f855a", border: "#9ae6b4" }
+  {
+    id: "isl-1",
+    name: "الجزيرة الغربية",
+    x: 420,
+    y: 420,
+    rx: 250,
+    ry: 190,
+    baseColor: "#2d6a4f",
+    sandColor: "#e9c46a",
+    hill: { dx: -30, dy: -20, rx: 110, ry: 75, color: "#40916c" }
+  },
+  {
+    id: "isl-2",
+    name: "الجزيرة الشمالية",
+    x: 1380,
+    y: 380,
+    rx: 240,
+    ry: 180,
+    baseColor: "#2b6cb0",
+    sandColor: "#f6e05e",
+    hill: { dx: 25, dy: -15, rx: 105, ry: 70, color: "#4299e1" }
+  },
+  {
+    id: "isl-3",
+    name: "جزيرة الهضبة",
+    x: 920,
+    y: 980,
+    rx: 270,
+    ry: 195,
+    baseColor: "#4a5568",
+    sandColor: "#ecc94b",
+    hill: { dx: 0, dy: -10, rx: 130, ry: 85, color: "#718096" }
+  },
+  {
+    id: "isl-4",
+    name: "الجزيرة الشرقية",
+    x: 1620,
+    y: 940,
+    rx: 230,
+    ry: 175,
+    baseColor: "#2f855a",
+    sandColor: "#f6e05e",
+    hill: { dx: -20, dy: 15, rx: 95, ry: 65, color: "#48bb78" }
+  }
 ];
 
 let selfId = null;
@@ -27,9 +68,15 @@ let players = {};
 let resources = [];
 let structures = [];
 let doors = [];
-let inventory = { wood: 2, leaf: 1, stone: 1 };
 
-// كاميرا المنظور الشخصي مع تنعيم الحركة
+// تبدأ بدون أي شيء (صفر) + حقيبة من 15 خانة حرة
+let bagSlots = Array.from({ length: MAX_SLOTS }, () => null);
+let selectedSlotIndex = 0;
+
+// اتجاه النظر للمنظور الأول
+let lookAngle = 0;
+let mouseScreen = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+
 let camX = 0;
 let camY = 0;
 let camInitialized = false;
@@ -40,18 +87,143 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   keys[e.key.toLowerCase()] = true;
+
+  // اختصار الأرقام 1-9 لاختيار خانة من الحقيبة
+  if (/^[1-9]$/.test(e.key)) {
+    selectedSlotIndex = Number(e.key) - 1;
+    renderBagUI();
+  }
 });
 window.addEventListener("keyup", (e) => {
   keys[e.key.toLowerCase()] = false;
 });
 
-function updateInventoryUI() {
-  const el = document.getElementById("invDisplay");
-  if (el) {
-    el.textContent = `خشب: ${inventory.wood || 0} | ورق: ${inventory.leaf || 0} | حجر: ${inventory.stone || 0}`;
+function getItemLabel(type) {
+  if (type === "wood") return "خشب";
+  if (type === "leaf") return "ورق";
+  if (type === "stone") return "حجر";
+  if (type === "floor") return "أرضية";
+  if (type === "wall") return "جدار";
+  if (type === "door") return "باب";
+  return type;
+}
+
+function getTotalCount(type) {
+  return bagSlots.reduce((sum, item) => (item && item.type === type ? sum + item.count : sum), 0);
+}
+
+function addItemToBag(type, amount) {
+  let remaining = Number(amount) || 0;
+  if (remaining <= 0) return;
+
+  // دمج في خانات موجودة من نفس النوع أولاً
+  for (let i = 0; i < MAX_SLOTS && remaining > 0; i++) {
+    if (bagSlots[i] && bagSlots[i].type === type) {
+      bagSlots[i].count += remaining;
+      remaining = 0;
+    }
+  }
+
+  // وضع في خانات فارغة إذا لزم الأمر
+  for (let i = 0; i < MAX_SLOTS && remaining > 0; i++) {
+    if (!bagSlots[i]) {
+      bagSlots[i] = { type, count: remaining };
+      remaining = 0;
+    }
+  }
+
+  renderBagUI();
+}
+
+function consumeItemFromBag(type, amount = 1) {
+  let needed = amount;
+  for (let i = 0; i < MAX_SLOTS && needed > 0; i++) {
+    if (bagSlots[i] && bagSlots[i].type === type) {
+      const take = Math.min(bagSlots[i].count, needed);
+      bagSlots[i].count -= take;
+      needed -= take;
+      if (bagSlots[i].count <= 0) {
+        bagSlots[i] = null;
+      }
+    }
+  }
+  const ok = needed === 0;
+  if (ok) renderBagUI();
+  return ok;
+}
+
+function moveOrMergeSlot(fromIdx, toIdx) {
+  if (fromIdx === toIdx) return;
+  const a = bagSlots[fromIdx];
+  const b = bagSlots[toIdx];
+  if (!a) return;
+
+  if (!b) {
+    bagSlots[toIdx] = a;
+    bagSlots[fromIdx] = null;
+  } else if (b.type === a.type) {
+    b.count += a.count;
+    bagSlots[fromIdx] = null;
+  } else {
+    bagSlots[fromIdx] = b;
+    bagSlots[toIdx] = a;
+  }
+  selectedSlotIndex = toIdx;
+  renderBagUI();
+}
+
+function renderBagUI() {
+  const summaryEl = document.getElementById("invDisplay");
+  if (summaryEl) {
+    summaryEl.textContent = `خشب: ${getTotalCount("wood")} | ورق: ${getTotalCount("leaf")} | حجر: ${getTotalCount("stone")}`;
+  }
+
+  const gridEl = document.getElementById("bagGrid");
+  if (!gridEl) return;
+  gridEl.innerHTML = "";
+
+  for (let i = 0; i < MAX_SLOTS; i++) {
+    const slot = bagSlots[i];
+    const cell = document.createElement("div");
+    cell.className = "bag-slot" + (i === selectedSlotIndex ? " selected" : "");
+    cell.draggable = Boolean(slot);
+    cell.title = slot ? `${getItemLabel(slot.type)} (${slot.count}) — اسحب لنقل الخانة` : `خانة ${i + 1} فارغة`;
+
+    cell.innerHTML = `
+      <span class="slot-num">${i + 1}</span>
+      <span class="slot-name">${slot ? getItemLabel(slot.type) : "فارغ"}</span>
+      <span class="slot-count">${slot ? "x" + slot.count : ""}</span>
+    `;
+
+    cell.addEventListener("click", () => {
+      if (selectedSlotIndex !== i && bagSlots[selectedSlotIndex]) {
+        moveOrMergeSlot(selectedSlotIndex, i);
+      } else {
+        selectedSlotIndex = i;
+        renderBagUI();
+      }
+    });
+
+    cell.addEventListener("dragstart", (e) => {
+      e.dataTransfer.setData("text/plain", String(i));
+    });
+
+    cell.addEventListener("dragover", (e) => {
+      e.preventDefault();
+    });
+
+    cell.addEventListener("drop", (e) => {
+      e.preventDefault();
+      const fromIdx = Number(e.dataTransfer.getData("text/plain"));
+      if (!Number.isNaN(fromIdx)) {
+        moveOrMergeSlot(fromIdx, i);
+      }
+    });
+
+    gridEl.appendChild(cell);
   }
 }
-updateInventoryUI();
+renderBagUI();
 
 function appendChat(html) {
   const box = document.getElementById("chatMessages");
@@ -62,18 +234,22 @@ function appendChat(html) {
   box.scrollTop = box.scrollHeight;
 }
 
-// تحويل إحداثيات الشاشة إلى إحداثيات العالم مع مراعاة التكبير والكاميرا
 function screenToWorld(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
   const sx = clientX - rect.left;
   const sy = clientY - rect.top;
   return {
-    x: sx / WORLD_SCALE + camX,
-    y: sy / WORLD_SCALE + camY
+    x: sx / FIRST_PERSON_ZOOM + camX,
+    y: sy / FIRST_PERSON_ZOOM + camY
   };
 }
 
-// الاسم والدردشة
+canvas.addEventListener("mousemove", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  mouseScreen.x = e.clientX - rect.left;
+  mouseScreen.y = e.clientY - rect.top;
+});
+
 document.getElementById("saveNameBtn")?.addEventListener("click", () => {
   const val = (document.getElementById("nameInput")?.value || "").trim();
   if (val) socket.emit("player:rename", val);
@@ -88,21 +264,31 @@ document.getElementById("chatForm")?.addEventListener("submit", (e) => {
   input.value = "";
 });
 
-// البناء والأبواب المقفلة برمز 5 أرقام (أحجام مكبّرة)
+// البناء والأبواب (يستهلك من الحقيبة التي جمعتها بنفسك)
 document.getElementById("buildFloorBtn")?.addEventListener("click", () => {
-  if ((inventory.wood || 0) < 1) return;
-  inventory.wood -= 1;
-  updateInventoryUI();
+  if (!consumeItemFromBag("wood", 1)) {
+    document.getElementById("doorMsg").textContent = "اجمع 1 خشب أولاً من الشجر أو الخشب";
+    return;
+  }
   const me = players[selfId];
-  socket.emit("build:structure", { kind: "floor", x: (me?.x || 520) + 45, y: me?.y || 450 });
+  socket.emit("build:structure", {
+    kind: "floor",
+    x: (me?.x || 420) + Math.cos(lookAngle) * 42,
+    y: (me?.y || 420) + Math.sin(lookAngle) * 42
+  });
 });
 
 document.getElementById("buildWallBtn")?.addEventListener("click", () => {
-  if ((inventory.wood || 0) < 1) return;
-  inventory.wood -= 1;
-  updateInventoryUI();
+  if (!consumeItemFromBag("wood", 1)) {
+    document.getElementById("doorMsg").textContent = "اجمع 1 خشب أولاً من الشجر أو الخشب";
+    return;
+  }
   const me = players[selfId];
-  socket.emit("build:structure", { kind: "wall", x: (me?.x || 520) + 45, y: me?.y || 450 });
+  socket.emit("build:structure", {
+    kind: "wall",
+    x: (me?.x || 420) + Math.cos(lookAngle) * 42,
+    y: (me?.y || 420) + Math.sin(lookAngle) * 42
+  });
 });
 
 document.getElementById("createDoorBtn")?.addEventListener("click", () => {
@@ -112,14 +298,16 @@ document.getElementById("createDoorBtn")?.addEventListener("click", () => {
     document.getElementById("doorMsg").textContent = "أدخل رمزاً من 5 أرقام (مثل 12345)";
     return;
   }
-  if ((inventory.wood || 0) < 1) {
+  if (!consumeItemFromBag("wood", 1)) {
     document.getElementById("doorMsg").textContent = "تحتاج 1 خشب لصنع باب";
     return;
   }
-  inventory.wood -= 1;
-  updateInventoryUI();
   const me = players[selfId];
-  socket.emit("door:create", { code, x: (me?.x || 520) + 50, y: me?.y || 450 });
+  socket.emit("door:create", {
+    code,
+    x: (me?.x || 420) + Math.cos(lookAngle) * 48,
+    y: (me?.y || 420) + Math.sin(lookAngle) * 48
+  });
   codeInput.value = "";
 });
 
@@ -128,7 +316,7 @@ canvas.addEventListener("click", (e) => {
   const { x: wx, y: wy } = screenToWorld(e.clientX, e.clientY);
 
   for (const door of doors) {
-    if (Math.hypot(wx - door.x, wy - door.y) <= 42) {
+    if (Math.hypot(wx - door.x, wy - door.y) <= 44) {
       const entered = prompt("أدخل رمز الباب المكون من 5 أرقام:");
       if (entered !== null) {
         socket.emit("door:toggle", { doorId: door.id, code: entered });
@@ -138,7 +326,7 @@ canvas.addEventListener("click", (e) => {
   }
 
   for (const res of resources) {
-    if (res.active && Math.hypot(wx - res.x, wy - res.y) <= 38) {
+    if (res.active && Math.hypot(wx - res.x, wy - res.y) <= 42) {
       socket.emit("resource:gather", res.id);
       return;
     }
@@ -152,6 +340,13 @@ socket.on("world:init", (data) => {
   resources = data.resources || [];
   structures = data.structures || [];
   doors = data.doors || [];
+
+  // وضع اللاعب في أول جزيرة عند الدخول
+  if (players[selfId]) {
+    players[selfId].x = 420;
+    players[selfId].y = 420;
+    socket.emit("player:move", { x: 420, y: 420 });
+  }
 });
 
 socket.on("player:joined", (p) => { players[p.id] = p; });
@@ -173,9 +368,8 @@ socket.on("chat:system", (txt) => {
 
 socket.on("inventory:add", (reward) => {
   Object.entries(reward || {}).forEach(([k, v]) => {
-    inventory[k] = (inventory[k] || 0) + Number(v || 0);
+    addItemToBag(k, Number(v || 0));
   });
-  updateInventoryUI();
 });
 
 socket.on("resources:sync", (list) => { resources = Array.isArray(list) ? list : []; });
@@ -273,7 +467,7 @@ socket.on("admin:kicked", (msg) => {
   window.location.reload();
 });
 
-// رسم الجزر الكبيرة والموارد المكبرة واللاعبين بمنظور شخصي
+// حلقة المنظور الشخصي والجزر والموارد
 let lastEmit = 0;
 function loop(now) {
   const me = players[selfId];
@@ -284,8 +478,8 @@ function loop(now) {
     if (keys["a"] || keys["arrowleft"]) { me.x -= PLAYER_SPEED; moved = true; }
     if (keys["d"] || keys["arrowright"]) { me.x += PLAYER_SPEED; moved = true; }
 
-    me.x = Math.max(80, Math.min(1720, me.x));
-    me.y = Math.max(80, Math.min(1220, me.y));
+    me.x = Math.max(80, Math.min(1850, me.x));
+    me.y = Math.max(80, Math.min(1250, me.y));
 
     if (moved && now - lastEmit > 45) {
       lastEmit = now;
@@ -293,93 +487,108 @@ function loop(now) {
     }
   }
 
-  // تحديث كاميرا المنظور الشخصي لتتمركز حول اللاعب
+  // كاميرا المنظور الشخصي
   if (me) {
-    const targetCamX = me.x - canvas.width / (2 * WORLD_SCALE);
-    const targetCamY = me.y - canvas.height / (2 * WORLD_SCALE);
+    const targetCamX = me.x - canvas.width / (2 * FIRST_PERSON_ZOOM);
+    const targetCamY = me.y - canvas.height / (2 * FIRST_PERSON_ZOOM);
     if (!camInitialized) {
       camX = targetCamX;
       camY = targetCamY;
       camInitialized = true;
     } else {
-      camX += (targetCamX - camX) * 0.14;
-      camY += (targetCamY - camY) * 0.14;
+      camX += (targetCamX - camX) * 0.16;
+      camY += (targetCamY - camY) * 0.16;
     }
+
+    const playerScreenX = (me.x - camX) * FIRST_PERSON_ZOOM;
+    const playerScreenY = (me.y - camY) * FIRST_PERSON_ZOOM;
+    lookAngle = Math.atan2(mouseScreen.y - playerScreenY, mouseScreen.x - playerScreenX);
   }
 
-  // بحر عميق في الخلفية
-  ctx.fillStyle = "#0b2545";
+  // بحر عميق
+  ctx.fillStyle = "#081c36";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.save();
-  ctx.scale(WORLD_SCALE, WORLD_SCALE);
+  ctx.scale(FIRST_PERSON_ZOOM, FIRST_PERSON_ZOOM);
   ctx.translate(-camX, -camY);
 
-  // تموجات بحرية خفيفة
-  ctx.strokeStyle = "rgba(125, 211, 252, 0.08)";
-  ctx.lineWidth = 2;
-  for (let gx = 0; gx <= 1800; gx += 120) {
+  // شبكة بحر خفيفة
+  ctx.strokeStyle = "rgba(125, 211, 252, 0.07)";
+  ctx.lineWidth = 1.5;
+  for (let gx = 0; gx <= 1950; gx += 130) {
     ctx.beginPath();
     ctx.moveTo(gx, 0);
-    ctx.lineTo(gx, 1300);
+    ctx.lineTo(gx, 1320);
     ctx.stroke();
   }
-  for (let gy = 0; gy <= 1300; gy += 120) {
+  for (let gy = 0; gy <= 1320; gy += 130) {
     ctx.beginPath();
     ctx.moveTo(0, gy);
-    ctx.lineTo(1800, gy);
+    ctx.lineTo(1950, gy);
     ctx.stroke();
   }
 
-  // رسم الجزر الكبيرة
+  // رسم الجزر المتباعدة والهضاب
   for (const isl of islands) {
-    // شاطئ رملي حول الجزيرة
-    ctx.fillStyle = "#e9c46a";
+    // شاطئ رملي
+    ctx.fillStyle = isl.sandColor;
     ctx.beginPath();
-    ctx.ellipse(isl.x, isl.y, isl.rx + 22, isl.ry + 18, 0, 0, Math.PI * 2);
+    ctx.ellipse(isl.x, isl.y, isl.rx + 24, isl.ry + 18, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // أرض الجزيرة الخضراء/الصخرية
-    ctx.fillStyle = isl.color;
+    // أرض الجزيرة
+    ctx.fillStyle = isl.baseColor;
     ctx.beginPath();
     ctx.ellipse(isl.x, isl.y, isl.rx, isl.ry, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = isl.border;
-    ctx.lineWidth = 4;
-    ctx.stroke();
+    // هضبة داخل الجزيرة
+    if (isl.hill) {
+      ctx.fillStyle = isl.hill.color;
+      ctx.beginPath();
+      ctx.ellipse(
+        isl.x + isl.hill.dx,
+        isl.y + isl.hill.dy,
+        isl.hill.rx,
+        isl.hill.ry,
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+    }
 
-    // اسم الجزيرة
     ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
-    ctx.font = "bold 20px sans-serif";
+    ctx.font = "bold 18px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(isl.name, isl.x, isl.y - isl.ry + 34);
+    ctx.fillText(isl.name, isl.x, isl.y - isl.ry + 30);
   }
 
-  // المباني المكبّرة
+  // المباني
   for (const s of structures) {
     ctx.fillStyle = s.kind === "wall" ? "#92400e" : "#b45309";
-    ctx.fillRect(s.x - 28, s.y - 28, 56, 56);
+    ctx.fillRect(s.x - 24, s.y - 24, 48, 48);
     ctx.strokeStyle = "#fde68a";
     ctx.lineWidth = 2;
-    ctx.strokeRect(s.x - 28, s.y - 28, 56, 56);
+    ctx.strokeRect(s.x - 24, s.y - 24, 48, 48);
   }
 
-  // الأبواب المقفلة المكبّرة
+  // الأبواب المقفلة
   for (const d of doors) {
     ctx.fillStyle = d.isOpen ? "#22c55e" : "#ef4444";
-    ctx.fillRect(d.x - 24, d.y - 30, 48, 60);
-    ctx.strokeStyle = "#ffffff";
+    ctx.fillRect(d.x - 20, d.y - 26, 40, 52);
+    ctx.strokeStyle = "#fff";
     ctx.lineWidth = 2;
-    ctx.strokeRect(d.x - 24, d.y - 30, 48, 60);
+    ctx.strokeRect(d.x - 20, d.y - 26, 40, 52);
 
     ctx.fillStyle = "#fff";
-    ctx.font = "bold 14px sans-serif";
+    ctx.font = "bold 12px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(d.isOpen ? "مفتوح" : "مقفل", d.x, d.y - 38);
+    ctx.fillText(d.isOpen ? "مفتوح" : "مقفل", d.x, d.y - 33);
   }
 
-  // الموارد المكبّرة (شجر، خشب، ورق، حجر)
+  // الموارد (شجر، خشب، ورق، حجر)
   const resColors = {
     tree: "#16a34a",
     wood: "#c2410c",
@@ -395,34 +604,44 @@ function loop(now) {
 
   for (const r of resources) {
     if (!r.active) continue;
-    const radius = r.type === "tree" ? 26 : 22;
+    const radius = r.type === "tree" ? 24 : 20;
 
     ctx.fillStyle = resColors[r.type] || "#22c55e";
     ctx.beginPath();
     ctx.arc(r.x, r.y, radius, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = "rgba(255,255,255,0.65)";
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "rgba(255,255,255,0.7)";
+    ctx.lineWidth = 2;
     ctx.stroke();
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 14px sans-serif";
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 13px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(resLabels[r.type] || r.type, r.x, r.y + radius + 18);
+    ctx.fillText(resLabels[r.type] || r.type, r.x, r.y + radius + 16);
   }
 
-  // اللاعبون بحجم مكبّر وهالة لمنظور الشخصية
+  // اللاعبون ومؤشر اتجاه المنظور الأول
   Object.values(players).forEach((p) => {
     const isMe = p.id === selfId;
-    const rPlayer = isMe ? 26 : 24;
+    const rPlayer = isMe ? 22 : 20;
 
     if (isMe) {
-      ctx.strokeStyle = "rgba(250, 204, 21, 0.7)";
-      ctx.lineWidth = 3;
+      // مخروط/اتجاه رؤية المنظور الأول
+      ctx.fillStyle = "rgba(250, 204, 21, 0.16)";
       ctx.beginPath();
-      ctx.arc(p.x, p.y, rPlayer + 7, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.moveTo(p.x, p.y);
+      ctx.arc(p.x, p.y, 95, lookAngle - 0.35, lookAngle + 0.35);
+      ctx.closePath();
+      ctx.fill();
+
+      // مؤشر اليد/الأمام في المنظور الأول
+      const fx = p.x + Math.cos(lookAngle) * (rPlayer + 12);
+      const fy = p.y + Math.sin(lookAngle) * (rPlayer + 12);
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.arc(fx, fy, 6, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     ctx.fillStyle = p.color || "#38bdf8";
@@ -430,14 +649,14 @@ function loop(now) {
     ctx.arc(p.x, p.y, rPlayer, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 2;
     ctx.stroke();
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 15px sans-serif";
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 13px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(isMe ? `${p.name} (أنت)` : (p.name || "لاعب"), p.x, p.y - rPlayer - 10);
+    ctx.fillText(isMe ? `${p.name} (منظور أول)` : (p.name || "لاعب"), p.x, p.y - rPlayer - 9);
   });
 
   ctx.restore();

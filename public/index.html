@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KIOKA - جزر البقاء الجماعي</title>
+  <title>KIOKA - منظور أول وجزر البقاء</title>
   <style>
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      background: #0b2545;
+      background: #081c36;
       color: #f8fafc;
       font-family: system-ui, -apple-system, sans-serif;
       overflow: hidden;
@@ -17,19 +17,19 @@
       display: block;
       width: 100vw;
       height: 100vh;
-      background: #0b2545;
+      background: #081c36;
       cursor: crosshair;
     }
     .hud {
       position: fixed;
       top: 12px;
       left: 12px;
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.92);
       border: 1px solid #334155;
       border-radius: 10px;
       padding: 10px 12px;
       z-index: 50;
-      min-width: 245px;
+      width: 285px;
     }
     .hud-row {
       display: flex;
@@ -53,19 +53,55 @@
       background: #0f172a;
       color: #fff;
     }
+    #bagGrid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+      margin-top: 8px;
+    }
+    .bag-slot {
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 4px 3px;
+      min-height: 46px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .bag-slot.selected {
+      border-color: #facc15;
+      box-shadow: 0 0 0 1px #facc15;
+    }
+    .slot-num {
+      font-size: 9px;
+      color: #94a3b8;
+    }
+    .slot-name {
+      font-weight: bold;
+      color: #f8fafc;
+    }
+    .slot-count {
+      font-size: 10px;
+      color: #4ade80;
+    }
     #chatBox {
       position: fixed;
       bottom: 12px;
       left: 12px;
       width: 320px;
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.92);
       border: 1px solid #334155;
       border-radius: 10px;
       padding: 10px;
       z-index: 50;
     }
     #chatMessages {
-      max-height: 150px;
+      max-height: 140px;
       overflow-y: auto;
       font-size: 13px;
       margin-bottom: 8px;
@@ -114,21 +150,23 @@
   <canvas id="gameCanvas"></canvas>
 
   <div class="hud">
-    <div><strong>KIOKA</strong> — جزر البقاء الجماعي</div>
+    <div><strong>KIOKA</strong> — منظور أول (بدون موارد بالبداية)</div>
     <div class="hud-row">
-      <input id="nameInput" type="text" placeholder="اسمك في اللعبة..." maxlength="18" style="width:140px;" />
+      <input id="nameInput" type="text" placeholder="اسمك في اللعبة..." maxlength="18" style="width:155px;" />
       <button id="saveNameBtn">حفظ الاسم</button>
     </div>
-    <div id="invDisplay" style="margin-top:8px;font-size:13px;">
+    <div id="invDisplay" style="margin-top:8px;font-size:12px;">
       خشب: 0 | ورق: 0 | حجر: 0
     </div>
+    <div style="margin-top:6px;font-size:12px;color:#cbd5e1;">حقيبة (15 خانة — اسحب أو اضغط للنقل):</div>
+    <div id="bagGrid"></div>
     <div class="hud-row">
-      <button id="buildFloorBtn">بناء أرضية (1 خشب)</button>
-      <button id="buildWallBtn">بناء جدار (1 خشب)</button>
+      <button id="buildFloorBtn">أرضية (1 خشب)</button>
+      <button id="buildWallBtn">جدار (1 خشب)</button>
     </div>
     <div class="hud-row">
       <input id="doorCodeInput" type="text" maxlength="5" placeholder="رمز باب 5 أرقام" style="width:125px;" />
-      <button id="createDoorBtn">باب مقفل (1 خشب)</button>
+      <button id="createDoorBtn">باب (1 خشب)</button>
     </div>
     <div id="doorMsg" style="margin-top:6px;font-size:12px;color:#93c5fd;"></div>
   </div>
@@ -178,7 +216,7 @@
   </div>
 
   <div class="hint">
-    الحركة: WASD أو الأسهم • تجميع/فتح باب: اضغط على المورد أو الباب • ريسبون كل دقيقتين • الأدمن: F2
+    الحركة: WASD أو الأسهم • الماوس يحدد اتجاه المنظور الأول • اضغط على الشجر/الحجر للتجميع • حقيبة 15 خانة • الأدمن: F2
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
