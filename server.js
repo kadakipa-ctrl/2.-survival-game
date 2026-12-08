@@ -13,13 +13,13 @@ const PORT = process.env.PORT || 3000;
 const ADMIN_SECRET_CODE = "KIOKA2026";
 const RESPAWN_INTERVAL_MS = 2 * 60 * 1000; // كل دقيقتين
 
-app.use(express.static(__dirname));
+const PUBLIC_DIR = path.join(__dirname, "public");
+app.use(express.static(PUBLIC_DIR));
 
 app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "index.html"));
+  res.sendFile(path.join(PUBLIC_DIR, "index.html"));
 });
 
-// كمية تجميع قليلة لكل ضربة
 const GATHER_YIELD = {
   tree: { wood: 1, leaf: 1 },
   wood: { wood: 1 },
