@@ -122,6 +122,15 @@ swordM.add(swHilt, swBlade);
 swordM.position.set(0.42, -0.32, -0.68);
 swordM.rotation.set(0.4, 0, -0.1);
 
+const spearM = new THREE.Group();
+const spShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 1.35, 8), mats.wood);
+spShaft.position.y = 0.2;
+const spTip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.22, 6), mats.metal);
+spTip.position.y = 0.95;
+spearM.add(spShaft, spTip);
+spearM.position.set(0.42, -0.34, -0.65);
+spearM.rotation.set(0.25, 0, -0.08);
+
 const lockHandM = new THREE.Group();
 const lkBody = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.08), mats.metal);
 const lkShackle = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 8, 16, Math.PI), mats.metal);
@@ -134,23 +143,60 @@ planM.position.set(0.42, -0.35, -0.68);
 const fistM = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.35), new THREE.MeshStandardMaterial({ color: 0xe0ac69 }));
 fistM.position.set(0.4, -0.35, -0.65);
 
-const models = { rock: rockM, axe: axeM, pickaxe: pickM, sword: swordM, plan: planM, lock: lockHandM };
+const models = { rock: rockM, axe: axeM, pickaxe: pickM, sword: swordM, spear: spearM, plan: planM, lock: lockHandM };
 Object.values(models).forEach(m => hand.add(m));
 hand.add(fistM);
 const barSlots = [{ id: "rock", qty: 1 }, null, null, null, null];
 const bagSlots = new Array(15).fill(null);
 let activeSlot = 0, holdingPlan = false, holdingLock = false, curBp = "foundation", isSleeping = true;
-const icons = { rock: "🪨", axe: "🪓", pickaxe: "⛏️", sword: "🗡️", plan: "📜", wood: "🪵", stone: "🪨", rope: "🪢", string: "🧵", tc: "🧰", lock: "🔒" };
-const itemNames = { rock: "حجر", axe: "فأس", pickaxe: "معول", sword: "سيف", plan: "مخطط", wood: "خشب", stone: "حجر", rope: "حبال", string: "خيط", tc: "تول بوكس", lock: "قفل", foundation: "أرضية", wall: "جدار", window: "نافذة", door: "إطار باب", wooddoor: "باب خشبي", roof: "سقف" };
-const toolList = ["rock", "axe", "pickaxe", "sword", "plan", "lock"];
+const icons = {
+  rock: "🪨", axe: "🪓", pickaxe: "⛏️", sword: "🗡️", spear: "🔱",
+  plan: "📜", wood: "🪵", stone: "🪨", rope: "🪢", string: "🧵", tc: "🧰", lock: "🔒"
+};
+const itemNames = {
+  rock: "حجر", axe: "فأس", pickaxe: "معول", sword: "سيف", spear: "رمح",
+  plan: "مخطط", wood: "خشب", stone: "حجر", rope: "حبال", string: "خيط",
+  tc: "تول بوكس", lock: "قفل", foundation: "أرضية", wall: "جدار",
+  window: "نافذة", door: "إطار باب", wooddoor: "باب خشبي", roof: "سقف"
+};
+const toolList = ["rock", "axe", "pickaxe", "sword", "spear", "plan", "lock"];
+
+function resolveGiveItemId(raw) {
+  const k = String(raw || "").trim().toLowerCase();
+  const map = {
+    wood: "wood", خشب: "wood",
+    stone: "stone", rock: "stone", حجر: "stone",
+    rope: "rope", حبال: "rope",
+    string: "string", fiber: "string", خيط: "string",
+    axe: "axe", فأس: "axe",
+    pickaxe: "pickaxe", pick: "pickaxe", معول: "pickaxe",
+    sword: "sword", سيف: "sword",
+    spear: "spear", رمح: "spear",
+    plan: "plan", مخطط: "plan",
+    lock: "lock", قفل: "lock",
+    tc: "tc", تولبوكس: "tc"
+  };
+  return map[k] || (icons[k] ? k : null);
+}
 
 function countItem(id) { let t = 0; [...barSlots, ...bagSlots].forEach(s => { if (s && s.id === id) t += s.qty; }); return t; }
 function addItem(id, qty) {
+  if (!icons[id]) return false;
   if (!toolList.includes(id)) {
     for (const arr of [barSlots, bagSlots]) for (let i = 0; i < arr.length; i++) if (arr[i] && arr[i].id === id) { arr[i].qty += qty; refreshUI(); return true; }
   }
-  for (const arr of [barSlots, bagSlots]) for (let i = 0; i < arr.length; i++) if (!arr[i]) { arr[i] = { id, qty }; refreshUI(); return true; }
-  return false;
+  for (let i = 0; i < qty; i++) {
+    let placed = false;
+    for (const arr of [barSlots, bagSlots]) {
+      for (let j = 0; j < arr.length; j++) {
+        if (!arr[j]) { arr[j] = { id, qty: 1 }; placed = true; break; }
+      }
+      if (placed) break;
+    }
+    if (!placed) break;
+  }
+  refreshUI();
+  return true;
 }
 function removeItem(id, qty) {
   let rem = qty;
@@ -366,6 +412,7 @@ function renderInv() {
     ["axe","🪓 فأس حقيقي","3 خشب + 2 حجر"],
     ["pickaxe","⛏️ معول حقيقي","3 خشب + 3 حجر"],
     ["sword","🗡️ سيف فولاذي","2 خشب + 4 حجر"],
+    ["spear","🔱 رمح صيد","4 خشب + 2 حجر"],
     ["plan","📜 مخطط بناء","5 خشب"],
     ["rope","🪢 2 حبال","2 خيط (من الشجيرات)"],
     ["lock","🔒 قفل برمز (5 أرقام)","50 خشب + 1 خيط"]
@@ -398,6 +445,7 @@ window.craftItem = id => {
   if (id === "axe" && countItem("wood") >= 3 && countItem("stone") >= 2) { removeItem("wood", 3); removeItem("stone", 2); addItem("axe", 1); }
   else if (id === "pickaxe" && countItem("wood") >= 3 && countItem("stone") >= 3) { removeItem("wood", 3); removeItem("stone", 3); addItem("pickaxe", 1); }
   else if (id === "sword" && countItem("wood") >= 2 && countItem("stone") >= 4) { removeItem("wood", 2); removeItem("stone", 4); addItem("sword", 1); }
+  else if (id === "spear" && countItem("wood") >= 4 && countItem("stone") >= 2) { removeItem("wood", 4); removeItem("stone", 2); addItem("spear", 1); }
   else if (id === "plan" && countItem("wood") >= 5) { removeItem("wood", 5); addItem("plan", 1); }
   else if (id === "rope" && countItem("string") >= 2) { removeItem("string", 2); addItem("rope", 2); }
   else if (id === "lock" && countItem("wood") >= 50 && countItem("string") >= 1) { removeItem("wood", 50); removeItem("string", 1); addItem("lock", 1); }
@@ -422,14 +470,16 @@ window.wakeUpPlayer = () => {
 };
 
 let yaw = 0, pitch = 0, velY = 0, canJump = false, swing = 0, walkBob = 0, holdBuild = false, holdLock = false, lockTarget = null, prog = 0;
+let myHp = 100, godModeEnabled = false, rainbowEnabled = false;
 const keys = { f: false, b: false, l: false, r: false }, ray = new THREE.Raycaster(), ctr = new THREE.Vector2(0, 0);
 const socket = typeof io !== "undefined" ? io() : null, others = {};
 window.socket = socket;
 
 function updateHpBar(hp) {
-  const clamped = Math.max(0, Math.min(100, hp));
-  document.getElementById("hpBar").style.width = clamped + "%";
-  document.getElementById("hpText").innerText = `HP: ${clamped} / 100`;
+  if (godModeEnabled) hp = 100;
+  myHp = Math.max(0, Math.min(100, hp));
+  document.getElementById("hpBar").style.width = myHp + "%";
+  document.getElementById("hpText").innerText = godModeEnabled ? `HP: 100 / 100 (GOD)` : `HP: ${myHp} / 100`;
 }
 
 if (socket) {
@@ -441,9 +491,17 @@ if (socket) {
     window.myPlayerName = res.name;
     window.isAdminUser = !!res.isAdmin;
     window.isPlayerAuthed = true;
+    godModeEnabled = !!res.godMode;
+    rainbowEnabled = !!res.rainbow;
+    updateHpBar(100);
     document.getElementById("welcomeTag").innerText = `مرحباً يا: ${res.name}${res.isAdmin ? " 👑 (أدمن)" : ""}`;
     document.getElementById("startScreen").style.display = "none";
     window.enterSleepState();
+  });
+
+  socket.on("bannedKick", d => {
+    alert(d?.msg || "تم حظرك من السيرفر.");
+    location.reload();
   });
 
   socket.on("initWorld", d => {
@@ -485,19 +543,41 @@ if (socket) {
   socket.on("playerMoved", d => {
     if (!others[d.id]) {
       const g = new THREE.Group();
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 0.45), new THREE.MeshStandardMaterial({ color: d.isAdmin ? 0xf1c40f : 0x2980b9 }));
+      const mat = new THREE.MeshStandardMaterial({ color: d.rainbow ? 0xff4757 : (d.isAdmin ? 0xf1c40f : 0x2980b9) });
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 0.45), mat);
       b.position.y = 0.8;
       g.add(b);
+      g.userData.bodyMat = mat;
+      g.userData.rainbow = !!d.rainbow;
       scene.add(g);
       others[d.id] = g;
+    } else {
+      others[d.id].userData.rainbow = !!d.rainbow;
     }
     others[d.id].position.set(d.x, d.y - 1.8, d.z);
     others[d.id].rotation.y = d.yaw;
   });
+  socket.on("playerStateSync", d => {
+    if (others[d.id]) {
+      others[d.id].userData.rainbow = !!d.rainbow;
+    }
+  });
   socket.on("playerDisconnected", id => { if (others[id]) { scene.remove(others[id]); delete others[id]; } });
+  socket.on("updateHp", d => {
+    if (d.id === socket.id) updateHpBar(d.hp);
+  });
   socket.on("adminCommand", d => {
-    if (d.cmd === "heal") updateHpBar(d.hp || 100);
-    if (d.cmd === "spawn") {
+    if (d.cmd === "give") {
+      const itemId = resolveGiveItemId(d.item);
+      if (itemId) addItem(itemId, d.qty || 1);
+    } else if (d.cmd === "godmode") {
+      godModeEnabled = !!d.enabled;
+      updateHpBar(d.hp || 100);
+    } else if (d.cmd === "rainbow") {
+      rainbowEnabled = !!d.enabled;
+    } else if (d.cmd === "heal") {
+      updateHpBar(d.hp || 100);
+    } else if (d.cmd === "spawn") {
       camera.position.set(0, getGroundHeightAt(0, 5) + 1.8, 5);
       velY = 0;
     }
@@ -506,7 +586,11 @@ if (socket) {
     const cm = document.getElementById("chatMessages");
     const row = document.createElement("div");
     const nameEl = document.createElement("b");
-    nameEl.style.color = d.isSystem ? "#82e0aa" : (d.isAdmin ? "#f1c40f" : "#e6c36a");
+    if (d.rainbow) {
+      nameEl.className = "rainbow-text";
+    } else {
+      nameEl.style.color = d.isSystem ? "#82e0aa" : (d.isAdmin ? "#f1c40f" : "#e6c36a");
+    }
     nameEl.textContent = (d.name || "لاعب") + (d.isAdmin ? " 👑" : "") + ": ";
     const textEl = document.createElement("span");
     textEl.textContent = d.text || "";
@@ -634,7 +718,7 @@ window.addEventListener("mousedown", e => {
       }
       const st = h.object.userData?.struct;
       if (st && st.hp > 0) {
-        const dmg = (curId === "axe") ? 5 : 1;
+        const dmg = (curId === "axe" || curId === "spear" || curId === "sword") ? 5 : 1;
         st.hp = Math.max(0, st.hp - dmg);
         if (getNearestTC(st.x, st.z)) setTimeout(() => { if (st.hp > 0) st.hp = st.maxHp; }, 400);
         return;
@@ -659,6 +743,21 @@ function animate() {
   const now = performance.now(), dt = Math.min((now - prev) / 1000, 0.1);
   prev = now;
   drops.forEach(d => d.m.rotation.y += 0.03);
+
+  const hue = (now * 0.00025) % 1;
+  const rbColor = new THREE.Color().setHSL(hue, 1, 0.55);
+  const tagEl = document.getElementById("welcomeTag");
+  if (tagEl) {
+    if (rainbowEnabled) tagEl.style.color = "#" + rbColor.getHexString();
+    else if (window.isAdminUser) tagEl.style.color = "#f1c40f";
+    else tagEl.style.color = "#82e0aa";
+  }
+  for (const g of Object.values(others)) {
+    if (g.userData.rainbow && g.userData.bodyMat) {
+      g.userData.bodyMat.color.copy(rbColor);
+    }
+  }
+
   if (!window.isPlayerAuthed || isSleeping) { renderer.render(scene, camera); return; }
 
   const spd = 10 * dt, moving = keys.f || keys.b || keys.l || keys.r;

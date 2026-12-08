@@ -6,6 +6,16 @@
 <title>KIOKA - لعبة البقاء أونلاين</title>
 <link rel="stylesheet" href="style.css">
 <style>
+  @keyframes rainbowShift {
+    0% { color: #ff4757; }
+    20% { color: #ffa502; }
+    40% { color: #eccc68; }
+    60% { color: #2ed573; }
+    80% { color: #1e90ff; }
+    100% { color: #a55eea; }
+  }
+  .rainbow-text { animation: rainbowShift 2.5s linear infinite; }
+
   #startScreen{position:fixed;inset:0;background:linear-gradient(rgba(10,18,12,.78),rgba(10,18,12,.94)),url('thumb.jpg') center/cover;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:100;color:#fff;text-align:center;font-family:Tahoma,Arial}
   #startScreen h1{font-size:60px;color:#e6c36a;margin:0 0 5px;text-shadow:0 5px 15px #000}
   #welcomeTag{color:#82e0aa;font-size:15px;margin-bottom:15px;font-weight:bold}
