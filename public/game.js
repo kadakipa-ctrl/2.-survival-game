@@ -180,24 +180,52 @@ function resolveGiveItemId(raw) {
 }
 
 function countItem(id) { let t = 0; [...barSlots, ...bagSlots].forEach(s => { if (s && s.id === id) t += s.qty; }); return t; }
+
+// إصلاح التكديس: الموارد تتجمع في خانة واحدة بالعدد الكامل بدلاً من توزيع 1 في كل خانة
 function addItem(id, qty) {
-  if (!icons[id]) return false;
+  if (!icons[id] || qty <= 0) return false;
   if (!toolList.includes(id)) {
-    for (const arr of [barSlots, bagSlots]) for (let i = 0; i < arr.length; i++) if (arr[i] && arr[i].id === id) { arr[i].qty += qty; refreshUI(); return true; }
+    for (const arr of [barSlots, bagSlots]) {
+      for (let i = 0; i < arr.length; i++) {
+        if (arr[i] && arr[i].id === id) {
+          arr[i].qty += qty;
+          refreshUI();
+          return true;
+        }
+      }
+    }
+    for (const arr of [barSlots, bagSlots]) {
+      for (let i = 0; i < arr.length; i++) {
+        if (!arr[i]) {
+          arr[i] = { id, qty };
+          refreshUI();
+          return true;
+        }
+      }
+    }
+    return false;
   }
+
+  let addedAny = false;
   for (let i = 0; i < qty; i++) {
     let placed = false;
     for (const arr of [barSlots, bagSlots]) {
       for (let j = 0; j < arr.length; j++) {
-        if (!arr[j]) { arr[j] = { id, qty: 1 }; placed = true; break; }
+        if (!arr[j]) {
+          arr[j] = { id, qty: 1 };
+          placed = true;
+          addedAny = true;
+          break;
+        }
       }
       if (placed) break;
     }
     if (!placed) break;
   }
   refreshUI();
-  return true;
+  return addedAny;
 }
+
 function removeItem(id, qty) {
   let rem = qty;
   for (const arr of [bagSlots, barSlots]) for (let i = 0; i < arr.length; i++) {
@@ -470,7 +498,7 @@ window.wakeUpPlayer = () => {
 };
 
 let yaw = 0, pitch = 0, velY = 0, canJump = false, swing = 0, walkBob = 0, holdBuild = false, holdLock = false, lockTarget = null, prog = 0;
-let myHp = 100, godModeEnabled = false, rainbowEnabled = false;
+let myHp = 100, godModeEnabled = false, rainbowEnabled = false, lastGatherTime = 0;
 const keys = { f: false, b: false, l: false, r: false }, ray = new THREE.Raycaster(), ctr = new THREE.Vector2(0, 0);
 const socket = typeof io !== "undefined" ? io() : null, others = {};
 window.socket = socket;
@@ -646,234 +674,4 @@ window.addEventListener("keydown", e => {
   if (!window.isPlayerAuthed || isSleeping) return;
   if (e.key === "Enter" || e.code === "Enter") {
     const ci = document.getElementById("chatInput");
-    if (document.activeElement === ci) { if (ci.value.trim() && socket) socket.emit("chatMessage", ci.value.trim()); ci.value = ""; ci.blur(); renderer.domElement.requestPointerLock(); }
-    else { document.exitPointerLock(); ci.focus(); }
-    return;
-  }
-  if (document.activeElement && document.activeElement.tagName === "INPUT") return;
-  if (e.code === "KeyW") keys.f = true; if (e.code === "KeyS") keys.b = true; if (e.code === "KeyA") keys.l = true; if (e.code === "KeyD") keys.r = true;
-  if (e.code === "Space" && canJump) { velY = 9; canJump = false; }
-  if (["Digit1","Digit2","Digit3","Digit4","Digit5"].includes(e.code)) selectSlot(Number(e.code.slice(5)) - 1);
-  if (e.code === "Tab") { e.preventDefault(); const bg = document.getElementById("invBackdrop"); bg.style.display = bg.style.display === "block" ? "none" : "block"; if (bg.style.display === "block") { document.exitPointerLock(); renderInv(); } else renderer.domElement.requestPointerLock(); }
-  if (e.code === "KeyE") {
-    const myName = window.myPlayerName || "لاعب";
-    const targetSt = getInteractableTarget(4.5);
-    if (targetSt) {
-      const isAllowed = !targetSt.locked || (Array.isArray(targetSt.unlockedBy) && targetSt.unlockedBy.includes(myName));
-      if (!isAllowed) {
-        openPinModal(targetSt, "unlock");
-        return;
-      }
-      if (targetSt.type === "tc") openTcBox(targetSt);
-      else if (targetSt.type === "wooddoor") toggleDoorState(targetSt);
-      return;
-    }
-
-    for (let i = drops.length - 1; i >= 0; i--) {
-      const it = drops[i];
-      if (Math.hypot(camera.position.x - it.m.position.x, camera.position.z - it.m.position.z) < 3) {
-        if (addItem(it.id, it.qty)) { scene.remove(it.m); drops.splice(i, 1); }
-        break;
-      }
-    }
-  }
-});
-window.addEventListener("keyup", e => { if (e.code === "KeyW") keys.f = false; if (e.code === "KeyS") keys.b = false; if (e.code === "KeyA") keys.l = false; if (e.code === "KeyD") keys.r = false; });
-window.addEventListener("mousedown", e => {
-  if (!window.isPlayerAuthed || isSleeping) return;
-  if (e.button === 2 && holdingPlan) {
-    e.preventDefault();
-    const w = document.getElementById("buildWheel");
-    w.style.display = w.style.display === "block" ? "none" : "block";
-    if (w.style.display === "block") document.exitPointerLock();
-    else renderer.domElement.requestPointerLock();
-  }
-  if (e.button === 0 && document.pointerLockElement === renderer.domElement) {
-    const curId = barSlots[activeSlot]?.id;
-    if (holdingLock && lockGhost.visible && lockTarget) { holdLock = true; return; }
-    if (holdingPlan) { holdBuild = true; return; }
-
-    swing = 1; ray.setFromCamera(ctr, camera);
-    for (const h of ray.intersectObjects(scene.children, true)) {
-      if (h.distance > 5) break;
-      const t = h.object.userData?.target;
-      if (t && t.userData.alive) {
-        const tp = t.userData.type;
-        if (tp === "tree") {
-          if (curId === "axe") { t.userData.hp -= 15; addItem("wood", 10 + Math.floor(Math.random() * 6)); }
-          else if (curId === "rock") { t.userData.hp -= 8; addItem("wood", 6 + Math.floor(Math.random() * 4)); }
-          else { t.userData.hp -= 6; addItem("wood", 5 + Math.floor(Math.random() * 3)); }
-        } else if (tp === "rock") {
-          if (curId === "pickaxe") { t.userData.hp -= 12; addItem("stone", 6 + Math.floor(Math.random() * 4)); }
-          else if (curId === "rock") { t.userData.hp -= 5; addItem("stone", 3 + Math.floor(Math.random() * 2)); }
-          else { t.userData.hp -= 2; addItem("stone", 2); }
-        } else if (tp === "fiber") { t.userData.hp -= 5; addItem("string", 2); }
-
-        if (t.userData.hp <= 0) {
-          t.userData.alive = false; scene.remove(t);
-          if (socket) socket.emit("destroyResource", t.userData.resId);
-          setTimeout(() => spawnSingleResource(t.userData.resId, tp, t.userData.sx, t.userData.sy, t.userData.sz), 180000);
-        }
-        return;
-      }
-      const st = h.object.userData?.struct;
-      if (st && st.hp > 0) {
-        const dmg = (curId === "axe" || curId === "spear" || curId === "sword") ? 5 : 1;
-        st.hp = Math.max(0, st.hp - dmg);
-        if (getNearestTC(st.x, st.z)) setTimeout(() => { if (st.hp > 0) st.hp = st.maxHp; }, 400);
-        return;
-      }
-    }
-  }
-});
-
-window.addEventListener("mouseup", () => {
-  holdBuild = false;
-  holdLock = false;
-  prog = 0;
-  document.getElementById("buildProgressWrap").style.display = "none";
-});
-window.addEventListener("contextmenu", e => { if (holdingPlan) e.preventDefault(); });
-renderer.domElement.addEventListener("click", () => { if (window.isPlayerAuthed && !isSleeping && document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock(); });
-document.addEventListener("mousemove", e => { if (window.isPlayerAuthed && !isSleeping && document.pointerLockElement === renderer.domElement) { const s = (window.mouseSensitivity || 1) * 0.0022; yaw -= e.movementX * s; pitch = Math.max(-1.4, Math.min(1.4, pitch - e.movementY * s)); camera.rotation.set(pitch, yaw, 0, "YXZ"); } });
-
-let prev = performance.now();
-function animate() {
-  requestAnimationFrame(animate);
-  const now = performance.now(), dt = Math.min((now - prev) / 1000, 0.1);
-  prev = now;
-  drops.forEach(d => d.m.rotation.y += 0.03);
-
-  const hue = (now * 0.00025) % 1;
-  const rbColor = new THREE.Color().setHSL(hue, 1, 0.55);
-  const tagEl = document.getElementById("welcomeTag");
-  if (tagEl) {
-    if (rainbowEnabled) tagEl.style.color = "#" + rbColor.getHexString();
-    else if (window.isAdminUser) tagEl.style.color = "#f1c40f";
-    else tagEl.style.color = "#82e0aa";
-  }
-  for (const g of Object.values(others)) {
-    if (g.userData.rainbow && g.userData.bodyMat) {
-      g.userData.bodyMat.color.copy(rbColor);
-    }
-  }
-
-  if (!window.isPlayerAuthed || isSleeping) { renderer.render(scene, camera); return; }
-
-  const spd = 10 * dt, moving = keys.f || keys.b || keys.l || keys.r;
-  if (keys.f) { camera.position.x -= Math.sin(yaw) * spd; camera.position.z -= Math.cos(yaw) * spd; }
-  if (keys.b) { camera.position.x += Math.sin(yaw) * spd; camera.position.z += Math.cos(yaw) * spd; }
-  if (keys.l) { camera.position.x -= Math.cos(yaw) * spd; camera.position.z += Math.sin(yaw) * spd; }
-  if (keys.r) { camera.position.x += Math.cos(yaw) * spd; camera.position.z -= Math.sin(yaw) * spd; }
-
-  velY -= 25 * dt; camera.position.y += velY * dt;
-  const gy = getGroundHeightAt(camera.position.x, camera.position.z) + 1.8;
-  if (camera.position.y <= gy) { camera.position.y = gy; velY = 0; canJump = true; }
-
-  for (const c of colliders) {
-    if (c.obj && !c.obj.parent) continue;
-    const dx = camera.position.x - c.x, dz = camera.position.z - c.z, d = Math.hypot(dx, dz);
-    if (d < c.r && d > 0.001) { camera.position.x += (dx / d) * (c.r - d); camera.position.z += (dz / d) * (c.r - d); }
-  }
-  const fy = camera.position.y - 1.8, hy = camera.position.y + 0.15;
-  for (const b of solidBoxes) {
-    if ((b.st && b.st.hp <= 0) || (b.isDoorPanel && b.st.isOpen)) continue;
-    if (camera.position.x + 0.45 > b.minX && camera.position.x - 0.45 < b.maxX && camera.position.z + 0.45 > b.minZ && camera.position.z - 0.45 < b.maxZ) {
-      if (fy <= b.maxY && fy >= b.maxY - 0.5 && velY <= 0) { camera.position.y = b.maxY + 1.8; velY = 0; canJump = true; continue; }
-      if (hy >= b.minY && fy < b.minY && velY > 0) { camera.position.y = b.minY - 0.2; velY = 0; continue; }
-      if (hy > b.minY + 0.15 && fy < b.maxY - 0.15) {
-        const pl = (camera.position.x + 0.45) - b.minX, pr = b.maxX - (camera.position.x - 0.45), pf = (camera.position.z + 0.45) - b.minZ, pb = b.maxZ - (camera.position.z - 0.45), m = Math.min(pl, pr, pf, pb);
-        if (m === pl) camera.position.x = b.minX - 0.45;
-        else if (m === pr) camera.position.x = b.maxX + 0.45;
-        else if (m === pf) camera.position.z = b.minZ - 0.45;
-        else camera.position.z = b.maxZ + 0.45;
-      }
-    }
-  }
-
-  ray.setFromCamera(ctr, camera);
-  const lookHits = ray.intersectObjects(scene.children, true);
-  const hpBox = document.getElementById("targetHpBox");
-  let foundSt = null;
-  for (const h of lookHits) { if (h.distance > 6) break; if (h.object.userData?.struct && h.object.userData.struct.hp > 0) { foundSt = h.object.userData.struct; break; } }
-  if (foundSt) { hpBox.style.display = "block"; hpBox.innerText = `${itemNames[foundSt.type] || foundSt.type} | HP: ${foundSt.hp} / ${foundSt.maxHp} ${foundSt.locked ? "🔒" : ""}`; }
-  else hpBox.style.display = "none";
-
-  lockGhost.visible = false; lockTarget = null;
-  if (holdingLock) {
-    for (const s of structs) {
-      if (s.hp > 0 && !s.locked && (s.type === "wooddoor" || s.type === "tc") && Math.hypot(camera.position.x - s.x, camera.position.z - s.z) < 4) {
-        lockTarget = s; lockGhost.visible = true;
-        lockGhost.position.set(s.x, s.y + 1.45, s.z); lockGhost.rotation.y = s.rotY; break;
-      }
-    }
-    if (holdLock && lockTarget) {
-      document.getElementById("buildProgressWrap").style.display = "block"; prog += 1.65;
-      document.getElementById("buildProgressBar").style.width = Math.min(100, prog) + "%";
-      if (prog >= 100) {
-        holdLock = false; prog = 0; document.getElementById("buildProgressWrap").style.display = "none";
-        barSlots[activeSlot] = null; refreshUI();
-        openPinModal(lockTarget, "set");
-      }
-    }
-  }
-
-  if (holdingPlan) {
-    const rx = camera.position.x - Math.sin(yaw) * 4.5, rz = camera.position.z - Math.cos(yaw) * 4.5;
-    let bx = rx, bz = rz, by = getGroundHeightAt(rx, rz), br = Math.round(yaw / 1.5708) * 1.5708, md = 3.5;
-    for (const s of structs) {
-      if (s.hp <= 0) continue;
-      if ((curBp === "foundation" && s.type === "foundation") || (curBp === "roof" && s.type === "roof")) [[4,0],[-4,0],[0,4],[0,-4]].forEach(([ox, oz]) => { const d = Math.hypot(rx - (s.x + ox), rz - (s.z + oz)); if (d < md) { md = d; bx = s.x + ox; bz = s.z + oz; by = s.y; br = 0; } });
-      else if (curBp === "roof" && s.type === "foundation") { const d = Math.hypot(rx - s.x, rz - s.z); if (d < md) { md = d; bx = s.x; bz = s.z; by = s.y; br = 0; } }
-      else if (["wall","window","door"].includes(curBp) && s.type === "foundation") [{x:s.x,z:s.z-2,r:0},{x:s.x,z:s.z+2,r:0},{x:s.x-2,z:s.z,r:1.5708},{x:s.x+2,z:s.z,r:1.5708}].forEach(ed => { const d = Math.hypot(rx - ed.x, rz - ed.z); if (d < md) { md = d; bx = ed.x; bz = ed.z; by = s.y; br = ed.r; } });
-      else if (curBp === "wooddoor" && s.type === "door") { const d = Math.hypot(rx - s.x, rz - s.z); if (d < md) { md = d; bx = s.x; bz = s.z; by = s.y; br = s.rotY; } }
-    }
-    ghost.position.set(bx, by, bz); ghost.rotation.y = br;
-    const ownerName = window.myPlayerName || "لاعب";
-    const tc = getNearestTC(bx, bz);
-    const blocked = tc && tc.owner !== ownerName;
-    const canAfford = (curBp === "tc") ? (countItem("wood") >= 150 && countItem("stone") >= 20 && countItem("rope") >= 10) : (countItem("wood") >= 4);
-
-    if (holdBuild && !blocked && canAfford) {
-      document.getElementById("buildProgressWrap").style.display = "block";
-      prog += 2.2;
-      document.getElementById("buildProgressBar").style.width = Math.min(100, prog) + "%";
-      if (prog >= 100) {
-        if (curBp === "tc") { removeItem("wood", 150); removeItem("stone", 20); removeItem("rope", 10); }
-        else removeItem("wood", 4);
-        const built = spawnBuild(curBp, bx, by, bz, br, ownerName);
-        if (socket) socket.emit("buildObject", { id: built.id, type: curBp, x: bx, y: by, z: bz, rotY: br, owner: ownerName });
-        prog = 0;
-        document.getElementById("buildProgressWrap").style.display = "none";
-      }
-    } else if (!holdBuild) {
-      prog = 0;
-      document.getElementById("buildProgressWrap").style.display = "none";
-    }
-  }
-
-  if (moving) { walkBob += dt * 10; hand.position.y = Math.sin(walkBob) * 0.025; hand.position.x = Math.cos(walkBob * 0.5) * 0.02; }
-  else { hand.position.y *= 0.85; hand.position.x *= 0.85; }
-  if (swing > 0) { swing -= dt * 4.5; hand.rotation.x = -Math.sin(swing * Math.PI) * 1.1; hand.rotation.z = Math.sin(swing * Math.PI) * 0.35; }
-  else { hand.rotation.x = 0; hand.rotation.z = 0; }
-
-  renderer.render(scene, camera);
-}
-refreshUI();
-animate();
-setInterval(() => {
-  if (socket && window.isPlayerAuthed && !isSleeping) {
-    socket.emit("playerMovement", {
-      x: camera.position.x,
-      y: camera.position.y,
-      z: camera.position.z,
-      yaw,
-      name: window.myPlayerName || "لاعب"
-    });
-  }
-}, 60);
-window.addEventListener("resize", () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
+    if (document.activeElement === ci) { if (ci.value.trim() &&
