@@ -446,7 +446,19 @@ if (socket) {
     others[d.id].position.set(d.x, d.y - 1.8, d.z); others[d.id].rotation.y = d.yaw;
   });
   socket.on("playerDisconnected", id => { if (others[id]) { scene.remove(others[id]); delete others[id]; } });
-  socket.on("newChat", d => { const cm = document.getElementById("chatMessages"); cm.innerHTML += `<div><b style="color:#e6c36a">${d.name}:</b> ${d.text}</div>`; cm.scrollTop = cm.scrollHeight; });
+  socket.on("newChat", d => {
+    const cm = document.getElementById("chatMessages");
+    const row = document.createElement("div");
+    const nameEl = document.createElement("b");
+    nameEl.style.color = "#e6c36a";
+    nameEl.textContent = (d.name || "لاعب") + ": ";
+    const textEl = document.createElement("span");
+    textEl.textContent = d.text || "";
+    row.appendChild(nameEl);
+    row.appendChild(textEl);
+    cm.appendChild(row);
+    cm.scrollTop = cm.scrollHeight;
+  });
 }
 
 setInterval(() => {
@@ -465,6 +477,31 @@ setInterval(() => {
   }
 }, 5000);
 
+function getInteractableTarget(maxDist = 4.5) {
+  ray.setFromCamera(ctr, camera);
+  const hits = ray.intersectObjects(scene.children, true);
+  for (const h of hits) {
+    if (h.distance > maxDist) break;
+    const st = h.object.userData?.struct;
+    if (st && st.hp > 0 && (st.type === "tc" || st.type === "wooddoor")) {
+      const distToPlayer = Math.hypot(camera.position.x - st.x, camera.position.z - st.z);
+      if (distToPlayer <= 4.2) return st;
+    }
+  }
+
+  let best = null;
+  let bestScore = Infinity;
+  for (const s of structs) {
+    if (s.hp <= 0 || (s.type !== "tc" && s.type !== "wooddoor")) continue;
+    const d = Math.hypot(camera.position.x - s.x, camera.position.z - s.z);
+    if (d <= 3.5 && d < bestScore) {
+      bestScore = d;
+      best = s;
+    }
+  }
+  return best;
+}
+
 window.addEventListener("keydown", e => {
   if (isSleeping) return;
   if (e.key === "Enter" || e.code === "Enter") {
@@ -480,20 +517,23 @@ window.addEventListener("keydown", e => {
   if (e.code === "Tab") { e.preventDefault(); const bg = document.getElementById("invBackdrop"); bg.style.display = bg.style.display === "block" ? "none" : "block"; if (bg.style.display === "block") { document.exitPointerLock(); renderInv(); } else renderer.domElement.requestPointerLock(); }
   if (e.code === "KeyE") {
     const myName = window.myPlayerName || "لاعب";
-    for (const s of structs) {
-      if (s.hp > 0 && (s.type === "tc" || s.type === "wooddoor") && Math.hypot(camera.position.x - s.x, camera.position.z - s.z) < 3.5) {
-        if (s.locked && !s.unlockedBy.includes(myName)) {
-          openPinModal(s, "unlock");
-          return;
-        }
-        if (s.type === "tc") openTcBox(s);
-        else if (s.type === "wooddoor") toggleDoorState(s);
+    const targetSt = getInteractableTarget(4.5);
+    if (targetSt) {
+      const isAllowed = !targetSt.locked || (Array.isArray(targetSt.unlockedBy) && targetSt.unlockedBy.includes(myName));
+      if (!isAllowed) {
+        openPinModal(targetSt, "unlock");
         return;
       }
+      if (targetSt.type === "tc") openTcBox(targetSt);
+      else if (targetSt.type === "wooddoor") toggleDoorState(targetSt);
+      return;
     }
+
     for (let i = drops.length - 1; i >= 0; i--) {
-      const it = drops[i]; if (Math.hypot(camera.position.x - it.m.position.x, camera.position.z - it.m.position.z) < 3) {
-        if (addItem(it.id, it.qty)) { scene.remove(it.m); drops.splice(i, 1); } break;
+      const it = drops[i];
+      if (Math.hypot(camera.position.x - it.m.position.x, camera.position.z - it.m.position.z) < 3) {
+        if (addItem(it.id, it.qty)) { scene.remove(it.m); drops.splice(i, 1); }
+        break;
       }
     }
   }
