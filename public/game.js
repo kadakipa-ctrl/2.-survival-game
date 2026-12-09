@@ -9,13 +9,13 @@ const scene = new THREE.Scene();
 const DAY_SKY = new THREE.Color(0x0c4a6e);
 const NIGHT_SKY = new THREE.Color(0x030712);
 scene.background = DAY_SKY.clone();
-scene.fog = new THREE.FogExp2(0x0c4a6e, 0.0035);
+scene.fog = new THREE.FogExp2(0x0c4a6e, 0.0032);
 
 const camera = new THREE.PerspectiveCamera(
   72,
   window.innerWidth / window.innerHeight,
   0.1,
-  700
+  750
 );
 
 window.addEventListener("resize", () => {
@@ -31,52 +31,53 @@ const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.3);
 dirLight.position.set(90, 130, 70);
 scene.add(dirLight);
 
-const seaGeo = new THREE.PlaneGeometry(1600, 1600);
-const seaMat = new THREE.MeshStandardMaterial({
-  color: 0x0284c7,
-  roughness: 0.25,
-  metalness: 0.35
-});
-const seaMesh = new THREE.Mesh(seaGeo, seaMat);
+// بحر واسع للسباحة بين الجزر
+const seaMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(1800, 1800),
+  new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25, metalness: 0.35 })
+);
 seaMesh.rotation.x = -Math.PI / 2;
 seaMesh.position.y = 0;
 scene.add(seaMesh);
 
+// جزر متباعدة عن بعضها مع هضاب
 const ISLANDS = [
-  { id: "isl-center", name: "جزيرة البداية", x: 0, z: 0, radius: 54, height: 2.2, color: 0x2d6a4f, hillRadius: 18, hillHeight: 5.2 },
-  { id: "isl-north", name: "الجزيرة الشمالية", x: 0, z: -150, radius: 46, height: 2.0, color: 0x2b6cb0, hillRadius: 15, hillHeight: 4.8 },
-  { id: "isl-east", name: "الجزيرة الشرقية", x: 155, z: 10, radius: 48, height: 2.1, color: 0x2f855a, hillRadius: 16, hillHeight: 5.0 },
-  { id: "isl-west", name: "الجزيرة الغربية", x: -160, z: 20, radius: 44, height: 2.0, color: 0x4a5568, hillRadius: 14, hillHeight: 4.6 },
-  { id: "isl-south", name: "الجزيرة الجنوبية", x: -10, z: 160, radius: 50, height: 2.2, color: 0x38a169, hillRadius: 17, hillHeight: 5.4 }
+  { id: "isl-center", name: "جزيرة البداية", x: 0, z: 0, radius: 56, height: 2.2, color: 0x2d6a4f, hillRadius: 18, hillHeight: 5.2 },
+  { id: "isl-north", name: "الجزيرة الشمالية", x: 0, z: -155, radius: 48, height: 2.0, color: 0x2b6cb0, hillRadius: 15, hillHeight: 4.8 },
+  { id: "isl-east", name: "الجزيرة الشرقية", x: 160, z: 10, radius: 50, height: 2.1, color: 0x2f855a, hillRadius: 16, hillHeight: 5.0 },
+  { id: "isl-west", name: "الجزيرة الغربية", x: -165, z: 20, radius: 46, height: 2.0, color: 0x4a5568, hillRadius: 14, hillHeight: 4.6 },
+  { id: "isl-south", name: "الجزيرة الجنوبية", x: -10, z: 165, radius: 52, height: 2.2, color: 0x38a169, hillRadius: 17, hillHeight: 5.4 }
 ];
 
-const islandColliders = [];
-
 for (const isl of ISLANDS) {
-  const sandGeo = new THREE.CylinderGeometry(isl.radius + 4, isl.radius + 6, 1.5, 36);
-  const sandMat = new THREE.MeshStandardMaterial({ color: 0xe9c46a, roughness: 0.85 });
-  const sandMesh = new THREE.Mesh(sandGeo, sandMat);
+  const sandMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(isl.radius + 4, isl.radius + 6, 1.5, 36),
+    new THREE.MeshStandardMaterial({ color: 0xe9c46a, roughness: 0.85 })
+  );
   sandMesh.position.set(isl.x, -0.1, isl.z);
   scene.add(sandMesh);
 
-  const landGeo = new THREE.CylinderGeometry(isl.radius, isl.radius + 2.2, isl.height, 36);
-  const landMat = new THREE.MeshStandardMaterial({ color: isl.color, roughness: 0.8 });
-  const landMesh = new THREE.Mesh(landGeo, landMat);
+  const landMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(isl.radius, isl.radius + 2.2, isl.height, 36),
+    new THREE.MeshStandardMaterial({ color: isl.color, roughness: 0.8 })
+  );
   landMesh.position.set(isl.x, isl.height / 2 - 0.2, isl.z);
   scene.add(landMesh);
 
-  const hillGeo = new THREE.CylinderGeometry(isl.hillRadius * 0.72, isl.hillRadius, isl.hillHeight, 24);
-  const hillMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
-  const hillMesh = new THREE.Mesh(hillGeo, hillMat);
+  const hillMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(isl.hillRadius * 0.72, isl.hillRadius, isl.hillHeight, 24),
+    new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 })
+  );
   hillMesh.position.set(isl.x, isl.height + isl.hillHeight / 2 - 0.4, isl.z);
   scene.add(hillMesh);
-
-  islandColliders.push({ x: isl.x, z: isl.z, radius: isl.radius, height: isl.height });
 }
 
+// اليد ثلاثية الأبعاد للمنظور الأول
 const handGroup = new THREE.Group();
-const armMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.65 });
-const armMesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.55), armMat);
+const armMesh = new THREE.Mesh(
+  new THREE.BoxGeometry(0.16, 0.16, 0.55),
+  new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.65 })
+);
 armMesh.position.set(0.32, -0.28, -0.52);
 armMesh.rotation.set(0.2, -0.2, 0);
 handGroup.add(armMesh);
@@ -86,12 +87,107 @@ scene.add(camera);
 let isLoggedIn = false;
 let playerName = "";
 let selfId = null;
-let serverResources = [];
-const resourceHitsMap = new Map();
+
+// موارد الجزر: دم 100 لكل شجر وحجر + كثافة عالية من الأشجار والورق والخشب + ريسبون كل 100 ثانية
+let worldResources = [];
 const resourceMeshes = new Map();
 const structureMeshes = [];
 const droppedItemMeshes = [];
 
+function buildInitialResources() {
+  const list = [];
+  let counter = 0;
+
+  // توزيع كثيف للأشجار والورق والخشب والحجر على كل الجزر
+  for (const isl of ISLANDS) {
+    const pattern = [
+      ...Array(8).fill("tree"),
+      ...Array(6).fill("leaf"),
+      ...Array(6).fill("wood"),
+      ...Array(4).fill("stone")
+    ];
+    pattern.forEach((type, idx) => {
+      counter += 1;
+      const angle = (idx / pattern.length) * Math.PI * 2 + counter * 0.37;
+      const dist = 8 + ((idx * 7 + counter * 3) % (isl.radius - 11));
+      const wx = isl.x + Math.cos(angle) * dist;
+      const wz = isl.z + Math.sin(angle) * dist;
+      list.push({
+        id: `res-${counter}`,
+        type,
+        hp: 100,
+        maxHp: 100,
+        active: true,
+        meshX: wx,
+        meshZ: wz,
+        islHeight: isl.height
+      });
+    });
+  }
+  return list;
+}
+
+function syncResourceMeshes() {
+  resourceMeshes.forEach((mesh) => scene.remove(mesh));
+  resourceMeshes.clear();
+
+  for (const res of worldResources) {
+    const group = new THREE.Group();
+    if (res.type === "tree") {
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.65, 3.4, 8),
+        new THREE.MeshStandardMaterial({ color: 0x78350f })
+      );
+      trunk.position.y = 1.7;
+      const crown = new THREE.Mesh(
+        new THREE.ConeGeometry(2.2, 4.4, 8),
+        new THREE.MeshStandardMaterial({ color: 0x15803d })
+      );
+      crown.position.y = 4.8;
+      group.add(trunk, crown);
+    } else if (res.type === "stone") {
+      const rock = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(1.55, 0),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9 })
+      );
+      rock.position.y = 1.1;
+      group.add(rock);
+    } else if (res.type === "leaf") {
+      const bush = new THREE.Mesh(
+        new THREE.SphereGeometry(1.35, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0x84cc16 })
+      );
+      bush.position.y = 1.0;
+      group.add(bush);
+    } else {
+      const log = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 0.55, 2.7, 8),
+        new THREE.MeshStandardMaterial({ color: 0xb45309 })
+      );
+      log.rotation.z = Math.PI / 2;
+      log.position.y = 0.7;
+      group.add(log);
+    }
+
+    group.position.set(res.meshX, res.islHeight - 0.2, res.meshZ);
+    group.visible = Boolean(res.active);
+    group.userData.resourceId = res.id;
+    scene.add(group);
+    resourceMeshes.set(res.id, group);
+  }
+}
+
+worldResources = buildInitialResources();
+syncResourceMeshes();
+
+function respawnAllResources100s() {
+  worldResources = buildInitialResources();
+  syncResourceMeshes();
+  showToast("ريسبون الموارد (كل 100 ثانية): عادت الأشجار والورق والخشب والحجر!");
+}
+setInterval(respawnAllResources100s, 100000);
+
+// الحقيبة وشريط الـ 5 خانات (بداية بحجر واحد فقط)
 const HOTBAR_SIZE = 5;
 const BAG_SIZE = 15;
 
@@ -108,11 +204,19 @@ let bag15Slots = Array.from({ length: BAG_SIZE }, () => null);
 let selectedBagIndex = 0;
 let tabDrawerOpen = false;
 
+// البناء بالدائرة بالزر الأيمن + ضغط مطول 1 ثانية بالزر الأيسر + تلاصق تلقائي
 let selectedBuildPiece = "floor";
+let buildCircleOpen = false;
+let isHoldingLeftBuild = false;
+let buildHoldElapsed = 0;
+const BUILD_HOLD_DURATION = 1.0; // 1 ثانية
 let buildPreviewMesh = null;
 let buildPreviewPos = { x: 0, y: 1.5, z: -4 };
 
+// حركة الشخصية: مشي + جري (Shift) + قفز (Space) + سباحة
 const playerPos = { x: 0, y: 2.1, z: 0 };
+let velY = 0;
+let isGrounded = true;
 let yaw = 0;
 let pitch = -0.05;
 let isPointerLocked = false;
@@ -247,16 +351,12 @@ function transferBagToHotbar(bagIdx, hotIdx = activeHotbarIndex) {
 function spawnDroppedWorldItem(type, count) {
   const fx = -Math.sin(yaw);
   const fz = -Math.cos(yaw);
-  const dx = playerPos.x + fx * 3.0;
-  const dz = playerPos.z + fz * 3.0;
-
   const mesh = new THREE.Mesh(
     new THREE.BoxGeometry(0.9, 0.9, 0.9),
     new THREE.MeshStandardMaterial({ color: 0xf59e0b })
   );
-  mesh.position.set(dx, playerPos.y - 0.4, dz);
+  mesh.position.set(playerPos.x + fx * 3.0, playerPos.y - 0.4, playerPos.z + fz * 3.0);
   scene.add(mesh);
-
   droppedItemMeshes.push({ mesh, type, count });
   showToast(`تم رمي ${getItemLabel(type)} (${count})`);
 }
@@ -288,6 +388,11 @@ function moveBagSlot(fromIdx, toIdx) {
   }
   selectedBagIndex = toIdx;
   renderAllSlots();
+}
+
+function hasBlueprintEquipped() {
+  const hot = hotbarSlots[activeHotbarIndex];
+  return Boolean(hot && hot.type === "blueprint");
 }
 
 function renderAllSlots() {
@@ -355,6 +460,11 @@ function renderAllSlots() {
 
   const currentHot = hotbarSlots[activeHotbarIndex];
   handGroup.visible = !currentHot;
+  if (!hasBlueprintEquipped()) {
+    buildCircleOpen = false;
+    const cm = document.getElementById("buildCircleMenu");
+    if (cm) cm.style.display = "none";
+  }
   updateBuildPreviewVisibility();
 
   const quickEl = document.getElementById("quickCountsText");
@@ -380,20 +490,21 @@ dropZone?.addEventListener("click", () => {
   if (bag15Slots[selectedBagIndex]) dropFromBagSlot(selectedBagIndex);
 });
 
-// دخول مضمون وفوري عند الضغط على زر ابدأ اللعب أو إرسال النموذج
+// دخول اللعبة
 function startGameSession() {
   const nameInput = document.getElementById("loginName");
   const errEl = document.getElementById("loginError");
   const overlay = document.getElementById("loginOverlay");
   const hud = document.getElementById("hudRoot");
 
-  const rawName = (nameInput?.value || "").trim();
-  playerName = rawName || "لاعب";
+  playerName = (nameInput?.value || "").trim() || "لاعب";
   isLoggedIn = true;
 
   playerPos.x = 0;
   playerPos.y = 2.1;
   playerPos.z = 0;
+  velY = 0;
+  isGrounded = true;
   yaw = 0;
   pitch = -0.05;
 
@@ -403,10 +514,7 @@ function startGameSession() {
 
   renderAllSlots();
 
-  try {
-    socket.emit("player:rename", playerName);
-  } catch (_) {}
-
+  try { socket.emit("player:rename", playerName); } catch (_) {}
   try {
     if (canvas && canvas.requestPointerLock) {
       const p = canvas.requestPointerLock();
@@ -414,25 +522,19 @@ function startGameSession() {
     }
   } catch (_) {}
 
-  showToast(`أهلاً ${playerName}! معك 1 حجر — اسبح لأي جزيرة`);
+  showToast(`أهلاً ${playerName}! معك 1 حجر — Shift للجري، Space للقفز`);
 }
 
-const loginForm = document.getElementById("loginForm");
-if (loginForm) {
-  loginForm.addEventListener("submit", (e) => {
-    e.preventDefault();
-    startGameSession();
-  });
-}
+document.getElementById("loginForm")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  startGameSession();
+});
+document.getElementById("enterGameBtn")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  startGameSession();
+});
 
-const enterGameBtn = document.getElementById("enterGameBtn");
-if (enterGameBtn) {
-  enterGameBtn.addEventListener("click", (e) => {
-    e.preventDefault();
-    startGameSession();
-  });
-}
-
+// لوحة المفاتيح: حركة + جري + قفز + Tab
 window.addEventListener("keydown", (e) => {
   if (!isLoggedIn) return;
   if (document.activeElement && ["INPUT", "SELECT"].includes(document.activeElement.tagName)) {
@@ -452,6 +554,13 @@ window.addEventListener("keydown", (e) => {
     return;
   }
 
+  if (e.code === "Space" && isGrounded) {
+    e.preventDefault();
+    velY = 9.5;
+    isGrounded = false;
+    return;
+  }
+
   if (/^[1-5]$/.test(e.key)) {
     activeHotbarIndex = Number(e.key) - 1;
     renderAllSlots();
@@ -459,10 +568,12 @@ window.addEventListener("keydown", (e) => {
   }
 
   keys[e.key.toLowerCase()] = true;
+  if (e.key === "Shift") keys["shift"] = true;
 });
 
 window.addEventListener("keyup", (e) => {
   keys[e.key.toLowerCase()] = false;
+  if (e.key === "Shift") keys["shift"] = false;
 });
 
 document.addEventListener("pointerlockchange", () => {
@@ -477,9 +588,15 @@ window.addEventListener("mousemove", (e) => {
 });
 
 function randomYield2to4() {
-  return 2 + Math.floor(Math.random() * 3);
+  return 2 + Math.floor(Math.random() * 3); // 2 أو 3 أو 4
 }
 
+// قواعد الضرر والدم والتجميع:
+// - دم الشجر والحجر = 100
+// - الحجر الأولي: ينقص 2 من الدم، ويعطي 1 خشب أو 1 حجر بكمية قليلة
+// - الفأس: ينقص 5 من دم الشجر، ويجمع خشب فقط (2 إلى 4)
+// - المعول: ينقص 5 من دم الحجر، ويجمع حجر فقط (2 إلى 4)
+// - اليد وحدها: تجمع ورق فقط (2 إلى 4) ولا تجمع خشب أو حجر
 function hitResource(resourceItem, meshGroup) {
   const equipped = hotbarSlots[activeHotbarIndex];
   const toolType = equipped ? equipped.type : "hand";
@@ -487,145 +604,56 @@ function hitResource(resourceItem, meshGroup) {
 
   handSwingTimer = 0.25;
 
-  const currentHits = (resourceHitsMap.get(resourceItem.id) || 0) + 1;
-  resourceHitsMap.set(resourceItem.id, currentHits);
-  const hitsNeeded = 3;
-
-  if (toolType === "axe") {
+  if (toolType === "hand") {
+    if (rType === "leaf") {
+      const qty = randomYield2to4();
+      addItemToInventory("leaf", qty);
+      resourceItem.hp = Math.max(0, resourceItem.hp - 25);
+      showToast(`اليد جمعت +${qty} ورق (دم المورد: ${resourceItem.hp}/100)`);
+    } else {
+      showToast("اليد وحدها تجمع ورق فقط (لا تجمع خشب أو حجر)");
+      return;
+    }
+  } else if (toolType === "starter_stone") {
+    resourceItem.hp = Math.max(0, resourceItem.hp - 2);
+    if (rType === "stone") {
+      addItemToInventory("stone", 1);
+      showToast(`حجر أولي (-2 دم -> ${resourceItem.hp}/100) | +1 حجر`);
+    } else if (rType === "tree" || rType === "wood") {
+      addItemToInventory("wood", 1);
+      showToast(`حجر أولي (-2 دم -> ${resourceItem.hp}/100) | +1 خشب`);
+    } else if (rType === "leaf") {
+      addItemToInventory("leaf", 1);
+      showToast(`حجر أولي (-2 دم -> ${resourceItem.hp}/100) | +1 ورق`);
+    }
+  } else if (toolType === "axe") {
     if (rType === "tree" || rType === "wood") {
+      resourceItem.hp = Math.max(0, resourceItem.hp - 5);
       const qty = randomYield2to4();
       addItemToInventory("wood", qty);
-      showToast(`ضربة ${currentHits}/${hitsNeeded}: +${qty} خشب (الفأس خشب فقط)`);
+      showToast(`فأس (-5 دم -> ${resourceItem.hp}/100) | +${qty} خشب فقط`);
     } else {
-      showToast(`الفأس يجمع الخشب فقط (${currentHits}/${hitsNeeded})`);
+      showToast("الفأس يجمع خشب فقط");
+      return;
     }
   } else if (toolType === "pickaxe") {
     if (rType === "stone") {
+      resourceItem.hp = Math.max(0, resourceItem.hp - 5);
       const qty = randomYield2to4();
       addItemToInventory("stone", qty);
-      showToast(`ضربة ${currentHits}/${hitsNeeded}: +${qty} حجر (المعول حجر فقط)`);
+      showToast(`معول (-5 دم -> ${resourceItem.hp}/100) | +${qty} حجر فقط`);
     } else {
-      showToast(`المعول يجمع الحجر فقط (${currentHits}/${hitsNeeded})`);
-    }
-  } else if (toolType === "starter_stone") {
-    if (rType === "stone") {
-      addItemToInventory("stone", 1);
-      showToast(`ضربة ${currentHits}/${hitsNeeded}: +1 حجر (حجر أولي)`);
-    } else if (rType === "tree" || rType === "wood") {
-      addItemToInventory("wood", 1);
-      showToast(`ضربة ${currentHits}/${hitsNeeded}: +1 خشب (حجر أولي)`);
-    } else if (rType === "leaf") {
-      addItemToInventory("leaf", 1);
-      showToast(`ضربة ${currentHits}/${hitsNeeded}: +1 ورق`);
-    }
-  } else {
-    if (rType === "leaf" || rType === "tree") {
-      const qty = randomYield2to4();
-      addItemToInventory("leaf", qty);
-      showToast(`ضربة ${currentHits}/${hitsNeeded}: +${qty} ورق (اليدين ورق فقط)`);
-    } else {
-      showToast(`اليدين تجمع الورق فقط (${currentHits}/${hitsNeeded})`);
+      showToast("المعول يجمع حجر فقط");
+      return;
     }
   }
 
-  if (currentHits >= hitsNeeded) {
-    resourceHitsMap.set(resourceItem.id, 0);
+  if (resourceItem.hp <= 0) {
     resourceItem.active = false;
     if (meshGroup) meshGroup.visible = false;
     socket.emit("resource:gather", resourceItem.id);
-    showToast("اختفى المورد بعد إتمام الضربات!");
+    showToast("اختفى المورد بعد انتهاء دمه (100/100)!");
   }
-}
-
-const raycaster = new THREE.Raycaster();
-canvas.addEventListener("click", (e) => {
-  if (!isLoggedIn || e.button !== 0) return;
-
-  if (!isPointerLocked && canvas.requestPointerLock) {
-    try {
-      const p = canvas.requestPointerLock();
-      if (p && typeof p.catch === "function") p.catch(() => {});
-    } catch (_) {}
-  }
-
-  const wheel = document.getElementById("buildWheel");
-  if (wheel) wheel.style.display = "none";
-
-  if (buildPreviewMesh && buildPreviewMesh.visible && hasBlueprintEquipped()) {
-    placeStructureAt(selectedBuildPiece, buildPreviewPos.x, buildPreviewPos.y, buildPreviewPos.z, yaw);
-    return;
-  }
-
-  const ndc = isPointerLocked
-    ? new THREE.Vector2(0, 0)
-    : new THREE.Vector2(
-        (e.clientX / window.innerWidth) * 2 - 1,
-        -(e.clientY / window.innerHeight) * 2 + 1
-      );
-  raycaster.setFromCamera(ndc, camera);
-
-  const activeMeshes = [];
-  resourceMeshes.forEach((mesh) => {
-    if (mesh.visible) activeMeshes.push(mesh);
-  });
-
-  const hits = raycaster.intersectObjects(activeMeshes, true);
-  if (hits.length > 0) {
-    let obj = hits[0].object;
-    while (obj && !obj.userData?.resourceId) obj = obj.parent;
-    if (obj?.userData?.resourceId) {
-      const resId = obj.userData.resourceId;
-      const resObj = serverResources.find((r) => r.id === resId);
-      if (resObj && resObj.active) {
-        const dist = Math.hypot(resObj.meshX - playerPos.x, resObj.meshZ - playerPos.z);
-        if (dist <= 16) {
-          hitResource(resObj, obj);
-        } else {
-          showToast("اقترب أكثر من المورد للضرب");
-        }
-      }
-    }
-  }
-});
-
-document.querySelectorAll("[data-craft]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const kind = btn.getAttribute("data-craft");
-    if (kind === "rope") {
-      if (!consumeItem("leaf", 2)) {
-        showToast("تحتاج 2 ورق لصنع حبل");
-        return;
-      }
-      addItemToInventory("rope", 1);
-      showToast("تم صنع حبل!");
-    } else if (kind === "axe") {
-      if (!consumeItem("wood", 50) || !consumeItem("stone", 50) || !consumeItem("rope", 2)) {
-        showToast("تحتاج 50 خشب + 50 حجر + 2 حبل لصنع الفأس");
-        return;
-      }
-      addItemToInventory("axe", 1);
-      showToast("تم صنع الفأس!");
-    } else if (kind === "pickaxe") {
-      if (!consumeItem("wood", 50) || !consumeItem("stone", 50) || !consumeItem("rope", 2)) {
-        showToast("تحتاج 50 خشب + 50 حجر + 2 حبل لصنع المعول");
-        return;
-      }
-      addItemToInventory("pickaxe", 1);
-      showToast("تم صنع المعول!");
-    } else if (kind === "blueprint") {
-      if (!consumeItem("leaf", 1)) {
-        showToast("تحتاج 1 ورق لصنع مخطط بناء");
-        return;
-      }
-      addItemToInventory("blueprint", 1);
-      showToast("تم صنع مخطط بناء! ضعه في شريط الـ 5 واضغط زر الفأرة الأيمن");
-    }
-  });
-});
-
-function hasBlueprintEquipped() {
-  const hot = hotbarSlots[activeHotbarIndex];
-  return Boolean(hot && hot.type === "blueprint");
 }
 
 function buildPieceGeometry(kind) {
@@ -642,7 +670,7 @@ function updateBuildPreviewVisibility() {
     const mat = new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
       transparent: true,
-      opacity: 0.45
+      opacity: 0.48
     });
     buildPreviewMesh = new THREE.Mesh(geo, mat);
     scene.add(buildPreviewMesh);
@@ -662,7 +690,7 @@ function computeSnappedBuildPosition() {
   for (const st of structureMeshes) {
     const dx = tx - st.x;
     const dz = tz - st.z;
-    if (Math.hypot(dx, dz) < 5.5) {
+    if (Math.hypot(dx, dz) < 5.6) {
       if (Math.abs(dx) >= Math.abs(dz)) {
         tx = st.x + (dx >= 0 ? snapStep : -snapStep);
         tz = st.z;
@@ -670,8 +698,8 @@ function computeSnappedBuildPosition() {
         tx = st.x;
         tz = st.z + (dz >= 0 ? snapStep : -snapStep);
       }
-      if (selectedBuildPiece === "ceiling" || selectedBuildPiece === "wall") {
-        ty = st.y + (selectedBuildPiece === "ceiling" ? 1.8 : 0);
+      if (selectedBuildPiece === "ceiling") {
+        ty = st.y + 1.8;
       } else {
         ty = st.y;
       }
@@ -705,108 +733,151 @@ function placeStructureAt(kind, x, y, z, rotY = 0) {
 
   structureMeshes.push({ mesh, x, y, z, radius: 2.25, kind });
   socket.emit("build:structure", { kind, x: x * 10 + 900, y: z * 10 + 650 });
-  showToast(`تم بناء ${getItemLabel(kind)} بتلاصق تلقائي (5 خشب)`);
+  showToast(`تم بناء ${getItemLabel(kind)} (5 خشب) بتلاصق تلقائي`);
 }
 
-const buildWheel = document.getElementById("buildWheel");
+// النقر بالزر الأيمن لإظهار دائرة البناء حتى أثناء المشي عندما يكون مخطط البناء في اليد
+const buildCircleMenu = document.getElementById("buildCircleMenu");
 canvas.addEventListener("contextmenu", (e) => {
   e.preventDefault();
   if (!isLoggedIn) return;
   if (!hasBlueprintEquipped()) {
-    showToast("ضع (مخطط بناء) في خانة نشطة بشريط الـ 5 واضغط الزر الأيمن");
+    showToast("امسك مخطط البناء في شريط الـ 5 واضغط الزر الأيمن");
     return;
   }
-  if (document.pointerLockElement === canvas && document.exitPointerLock) {
+  buildCircleOpen = !buildCircleOpen;
+  if (buildCircleMenu) {
+    buildCircleMenu.style.display = buildCircleOpen ? "block" : "none";
+  }
+  if (buildCircleOpen && document.pointerLockElement === canvas && document.exitPointerLock) {
     try { document.exitPointerLock(); } catch (_) {}
-  }
-  if (buildWheel) {
-    buildWheel.style.left = Math.min(window.innerWidth - 195, e.clientX) + "px";
-    buildWheel.style.top = Math.min(window.innerHeight - 230, e.clientY) + "px";
-    buildWheel.style.display = "block";
+  } else if (!buildCircleOpen && canvas.requestPointerLock) {
+    try {
+      const p = canvas.requestPointerLock();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch (_) {}
   }
 });
 
-document.querySelectorAll(".build-opt").forEach((optBtn) => {
-  optBtn.addEventListener("click", () => {
-    selectedBuildPiece = optBtn.getAttribute("data-piece") || "floor";
-    if (buildWheel) buildWheel.style.display = "none";
+document.querySelectorAll(".circle-piece-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".circle-piece-btn").forEach((b) => b.classList.remove("chosen"));
+    btn.classList.add("chosen");
+    selectedBuildPiece = btn.getAttribute("data-piece") || "floor";
+    buildCircleOpen = false;
+    if (buildCircleMenu) buildCircleMenu.style.display = "none";
     updateBuildPreviewVisibility();
-    const pos = computeSnappedBuildPosition();
-    placeStructureAt(selectedBuildPiece, pos.x, pos.y, pos.z, yaw);
+    showToast(`تم تعيين ${getItemLabel(selectedBuildPiece)} — اضغط مطولاً 1 ثانية بالزر الأيسر للبناء`);
   });
 });
 
-document.getElementById("placePreviewBtn")?.addEventListener("click", () => {
-  if (!hasBlueprintEquipped()) {
-    showToast("اختر مخطط بناء في شريط الـ 5 أولاً");
+// الضغط المطول 1 ثانية بالزر الأيسر للبناء أو النقر للتجميع
+const raycaster = new THREE.Raycaster();
+const holdWrap = document.getElementById("holdBuildBarWrap");
+const holdFill = document.getElementById("holdBuildBarFill");
+
+canvas.addEventListener("mousedown", (e) => {
+  if (!isLoggedIn || e.button !== 0) return;
+
+  if (buildCircleOpen) {
+    buildCircleOpen = false;
+    if (buildCircleMenu) buildCircleMenu.style.display = "none";
+  }
+
+  if (hasBlueprintEquipped()) {
+    isHoldingLeftBuild = true;
+    buildHoldElapsed = 0;
+    if (holdWrap) holdWrap.style.display = "block";
+    if (holdFill) holdFill.style.width = "0%";
     return;
   }
-  const pos = computeSnappedBuildPosition();
-  placeStructureAt(selectedBuildPiece, pos.x, pos.y, pos.z, yaw);
+
+  if (!isPointerLocked && canvas.requestPointerLock) {
+    try {
+      const p = canvas.requestPointerLock();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch (_) {}
+  }
+
+  const ndc = isPointerLocked
+    ? new THREE.Vector2(0, 0)
+    : new THREE.Vector2(
+        (e.clientX / window.innerWidth) * 2 - 1,
+        -(e.clientY / window.innerHeight) * 2 + 1
+      );
+  raycaster.setFromCamera(ndc, camera);
+
+  const activeMeshes = [];
+  resourceMeshes.forEach((mesh) => {
+    if (mesh.visible) activeMeshes.push(mesh);
+  });
+
+  const hits = raycaster.intersectObjects(activeMeshes, true);
+  if (hits.length > 0) {
+    let obj = hits[0].object;
+    while (obj && !obj.userData?.resourceId) obj = obj.parent;
+    if (obj?.userData?.resourceId) {
+      const resId = obj.userData.resourceId;
+      const resObj = worldResources.find((r) => r.id === resId);
+      if (resObj && resObj.active) {
+        const dist = Math.hypot(resObj.meshX - playerPos.x, resObj.meshZ - playerPos.z);
+        if (dist <= 16) {
+          hitResource(resObj, obj);
+        } else {
+          showToast("اقترب أكثر من المورد للضرب");
+        }
+      }
+    }
+  }
 });
 
-function syncWorldResources(list) {
-  serverResources = Array.isArray(list) ? list : [];
+window.addEventListener("mouseup", (e) => {
+  if (e.button === 0) {
+    isHoldingLeftBuild = false;
+    buildHoldElapsed = 0;
+    if (holdWrap) holdWrap.style.display = "none";
+    if (holdFill) holdFill.style.width = "0%";
+  }
+});
 
-  resourceMeshes.forEach((mesh) => scene.remove(mesh));
-  resourceMeshes.clear();
-
-  serverResources.forEach((res, idx) => {
-    const isl = ISLANDS[idx % ISLANDS.length];
-    const angle = idx * 1.15;
-    const dist = 7 + ((idx * 9) % (isl.radius - 10));
-    const wx = isl.x + Math.cos(angle) * dist;
-    const wz = isl.z + Math.sin(angle) * dist;
-    res.meshX = wx;
-    res.meshZ = wz;
-
-    const group = new THREE.Group();
-    if (res.type === "tree") {
-      const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.45, 0.65, 3.2, 8),
-        new THREE.MeshStandardMaterial({ color: 0x78350f })
-      );
-      trunk.position.y = 1.6;
-      const crown = new THREE.Mesh(
-        new THREE.ConeGeometry(2.1, 4.2, 8),
-        new THREE.MeshStandardMaterial({ color: 0x15803d })
-      );
-      crown.position.y = 4.6;
-      group.add(trunk, crown);
-    } else if (res.type === "stone") {
-      const rock = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(1.5, 0),
-        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9 })
-      );
-      rock.position.y = 1.1;
-      group.add(rock);
-    } else if (res.type === "leaf") {
-      const bush = new THREE.Mesh(
-        new THREE.SphereGeometry(1.3, 10, 10),
-        new THREE.MeshStandardMaterial({ color: 0x84cc16 })
-      );
-      bush.position.y = 1.0;
-      group.add(bush);
-    } else {
-      const log = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.55, 0.55, 2.6, 8),
-        new THREE.MeshStandardMaterial({ color: 0xb45309 })
-      );
-      log.rotation.z = Math.PI / 2;
-      log.position.y = 0.7;
-      group.add(log);
+// الصنع من قائمة اليمين عند ضغط Tab
+document.querySelectorAll("[data-craft]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const kind = btn.getAttribute("data-craft");
+    if (kind === "rope") {
+      if (!consumeItem("leaf", 2)) {
+        showToast("تحتاج 2 ورق لصنع حبل");
+        return;
+      }
+      addItemToInventory("rope", 1);
+      showToast("تم صنع حبل!");
+    } else if (kind === "axe") {
+      if (!consumeItem("wood", 50) || !consumeItem("stone", 50) || !consumeItem("rope", 2)) {
+        showToast("تحتاج 50 خشب + 50 حجر + 2 حبل لصنع الفأس");
+        return;
+      }
+      addItemToInventory("axe", 1);
+      showToast("تم صنع الفأس!");
+    } else if (kind === "pickaxe") {
+      if (!consumeItem("wood", 50) || !consumeItem("stone", 50) || !consumeItem("rope", 2)) {
+        showToast("تحتاج 50 خشب + 50 حجر + 2 حبل لصنع المعول");
+        return;
+      }
+      addItemToInventory("pickaxe", 1);
+      showToast("تم صنع المعول!");
+    } else if (kind === "blueprint") {
+      if (!consumeItem("leaf", 1)) {
+        showToast("تحتاج 1 ورق لصنع مخطط بناء");
+        return;
+      }
+      addItemToInventory("blueprint", 1);
+      showToast("تم صنع مخطط بناء! انقله إلى شريط الـ 5");
     }
-
-    group.position.set(wx, isl.height - 0.2, wz);
-    group.visible = Boolean(res.active);
-    group.userData.resourceId = res.id;
-    scene.add(group);
-    resourceMeshes.set(res.id, group);
   });
-}
+});
 
 function canStandAt(nx, nz) {
-  if (Math.abs(nx) > 340 || Math.abs(nz) > 340) return false;
+  if (Math.abs(nx) > 360 || Math.abs(nz) > 360) return false;
 
   for (const st of structureMeshes) {
     if (st.kind === "floor" || st.kind === "ceiling") continue;
@@ -815,7 +886,7 @@ function canStandAt(nx, nz) {
     }
   }
 
-  for (const res of serverResources) {
+  for (const res of worldResources) {
     if (!res.active) continue;
     if (Math.hypot(nx - res.meshX, nz - res.meshZ) < 1.5) {
       return false;
@@ -845,20 +916,6 @@ document.getElementById("chatForm")?.addEventListener("submit", (e) => {
 
 socket.on("world:init", (data) => {
   selfId = data.selfId;
-  syncWorldResources(data.resources || []);
-});
-
-socket.on("resource:update", (updated) => {
-  const idx = serverResources.findIndex((r) => r.id === updated.id);
-  if (idx !== -1) serverResources[idx] = { ...serverResources[idx], ...updated };
-  const mesh = resourceMeshes.get(updated.id);
-  if (mesh) mesh.visible = Boolean(updated.active);
-});
-
-socket.on("resources:respawnAll", (list) => {
-  resourceHitsMap.clear();
-  syncWorldResources(list);
-  showToast("تم إعادة ظهور الموارد في الجزر");
 });
 
 socket.on("chat:message", (msg) => {
@@ -868,6 +925,7 @@ socket.on("chat:system", (txt) => {
   appendChat(`<span style="color:#facc15;">• ${txt}</span>`);
 });
 
+// لوحة الأدمن F2
 const adminPanel = document.getElementById("adminPanel");
 function toggleAdmin() {
   if (!adminPanel) return;
@@ -895,6 +953,7 @@ socket.on("admin:auth", (res) => {
 });
 
 document.getElementById("adminRespawnBtn")?.addEventListener("click", () => {
+  respawnAllResources100s();
   socket.emit("admin:command", { action: "respawn_now" });
 });
 
@@ -922,8 +981,9 @@ const clock = new THREE.Clock();
 let lastSync = 0;
 
 function animate(now) {
-  const dt = clock.getDelta();
+  const dt = Math.min(clock.getDelta(), 0.05);
 
+  // دورة ليل ونهار
   dayTime = (dayTime + dt * 0.015) % 1;
   const daylight = Math.max(0.12, (Math.sin(dayTime * Math.PI * 2 - Math.PI / 2) + 1) / 2);
   scene.background.copy(NIGHT_SKY).lerp(DAY_SKY, daylight);
@@ -937,7 +997,9 @@ function animate(now) {
       (isl) => Math.hypot(playerPos.x - isl.x, playerPos.z - isl.z) <= isl.radius + 1.5
     );
     const isSwimming = !currentIsl;
-    const speed = (isSwimming ? 11.5 : 14.0) * dt;
+    const isRunning = Boolean(keys["shift"]);
+    const baseSpeed = isSwimming ? 11.5 : isRunning ? 22.0 : 14.0;
+    const speed = baseSpeed * dt;
 
     let moveForward = 0;
     let moveRight = 0;
@@ -968,16 +1030,30 @@ function animate(now) {
       }
     }
 
-    const targetY = currentIsl ? currentIsl.height + 1.2 : 0.55;
-    playerPos.y += (targetY - playerPos.y) * 0.2;
+    // الجاذبية والقفز والسباحة
+    const groundHeight = currentIsl ? currentIsl.height + 1.2 : 0.55;
+    if (!isGrounded || playerPos.y > groundHeight + 0.02) {
+      velY -= 24.0 * dt;
+      playerPos.y += velY * dt;
+      if (playerPos.y <= groundHeight) {
+        playerPos.y = groundHeight;
+        velY = 0;
+        isGrounded = true;
+      }
+    } else {
+      playerPos.y += (groundHeight - playerPos.y) * 0.25;
+      isGrounded = true;
+    }
 
     const zoneLabel = currentIsl ? currentIsl.name : "سباحة في البحر";
+    const modeLabel = isSwimming ? "يسبح" : isRunning ? "يجري" : "يمشي";
     const timeLabel = isDay ? "النهار" : "الليل";
     const infoEl = document.getElementById("playerInfoText");
     if (infoEl) {
-      infoEl.textContent = `اللاعب: ${playerName} | ${zoneLabel} | ${timeLabel}`;
+      infoEl.textContent = `اللاعب: ${playerName} | ${zoneLabel} (${modeLabel}) | ${timeLabel}`;
     }
 
+    // التقاط الأغراض المرمية
     for (let i = droppedItemMeshes.length - 1; i >= 0; i--) {
       const d = droppedItemMeshes[i];
       if (Math.hypot(d.mesh.position.x - playerPos.x, d.mesh.position.z - playerPos.z) < 2.6) {
@@ -987,6 +1063,7 @@ function animate(now) {
       }
     }
 
+    // معاينة البناء والتلاصق التلقائي
     updateBuildPreviewVisibility();
     if (buildPreviewMesh && buildPreviewMesh.visible) {
       const snap = computeSnappedBuildPosition();
@@ -995,6 +1072,22 @@ function animate(now) {
       buildPreviewMesh.rotation.y = yaw;
     }
 
+    // متابعة الضغط المطول 1 ثانية بالزر الأيسر لإتمام البناء
+    if (isHoldingLeftBuild && hasBlueprintEquipped()) {
+      buildHoldElapsed += dt;
+      const pct = Math.min(100, (buildHoldElapsed / BUILD_HOLD_DURATION) * 100);
+      if (holdFill) holdFill.style.width = `${pct}%`;
+      if (buildHoldElapsed >= BUILD_HOLD_DURATION) {
+        isHoldingLeftBuild = false;
+        buildHoldElapsed = 0;
+        if (holdWrap) holdWrap.style.display = "none";
+        if (holdFill) holdFill.style.width = "0%";
+        const pos = computeSnappedBuildPosition();
+        placeStructureAt(selectedBuildPiece, pos.x, pos.y, pos.z, yaw);
+      }
+    }
+
+    // حركة اليد عند الضرب
     if (handSwingTimer > 0) {
       handSwingTimer -= dt;
       armMesh.rotation.x = 0.2 - Math.sin((0.25 - handSwingTimer) * 14) * 0.7;

@@ -20,7 +20,6 @@
       height: 100vh;
     }
 
-    /* شاشة البداية وتسجيل الدخول */
     #loginOverlay {
       position: fixed;
       inset: 0;
@@ -89,7 +88,6 @@
       text-align: center;
     }
 
-    /* واجهة اللعب */
     #hudRoot {
       display: none;
       position: fixed;
@@ -113,6 +111,29 @@
       z-index: 60;
     }
 
+    /* مؤشر الضغط المطول 1 ثانية للبناء */
+    #holdBuildBarWrap {
+      display: none;
+      position: fixed;
+      left: 50%;
+      top: calc(50% + 22px);
+      transform: translateX(-50%);
+      width: 130px;
+      height: 10px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #38bdf8;
+      border-radius: 999px;
+      overflow: hidden;
+      pointer-events: none !important;
+      z-index: 65;
+    }
+    #holdBuildBarFill {
+      width: 0%;
+      height: 100%;
+      background: #22c55e;
+      transition: width 0.04s linear;
+    }
+
     #topStatus {
       position: fixed;
       top: 12px;
@@ -124,7 +145,6 @@
       font-size: 13px;
     }
 
-    /* شريط الـ 5 خانات السفلي */
     #hotbar {
       position: fixed;
       bottom: 14px;
@@ -165,7 +185,6 @@
     .slot-title { font-size: 12px; font-weight: bold; }
     .slot-sub { font-size: 11px; color: #4ade80; }
 
-    /* حقيبة الـ 15 خانة من اليسار عند ضغط Tab */
     #leftBagDrawer {
       display: none;
       position: fixed;
@@ -214,7 +233,6 @@
       cursor: pointer;
     }
 
-    /* قائمة الصنع من اليمين عند ضغط Tab */
     #rightCraftDrawer {
       display: none;
       position: fixed;
@@ -241,28 +259,60 @@
     .craft-info strong { display: block; font-size: 13px; }
     .craft-info span { font-size: 11px; color: #cbd5e1; }
 
-    /* قائمة البناء بالزر الأيمن مع مخطط البناء */
-    #buildWheel {
+    /* دائرة البناء عند النقر بزر الفأرة الأيمن ومخطط البناء في اليد */
+    #buildCircleMenu {
       display: none;
       position: fixed;
-      background: rgba(15, 23, 42, 0.96);
-      border: 1px solid #38bdf8;
-      border-radius: 10px;
-      padding: 8px;
+      left: 50%;
+      top: 50%;
+      width: 250px;
+      height: 250px;
+      margin-left: -125px;
+      margin-top: -125px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.88);
+      border: 2px solid #38bdf8;
+      box-shadow: 0 0 25px rgba(56, 189, 248, 0.35);
       z-index: 120;
-      min-width: 185px;
     }
-    .build-opt {
-      display: block;
-      width: 100%;
-      margin-bottom: 5px;
-      text-align: right;
+    .circle-center {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 12px;
+      font-weight: bold;
+      color: #facc15;
+      text-align: center;
+      pointer-events: none;
+    }
+    .circle-piece-btn {
+      position: absolute;
+      width: 68px;
+      height: 62px;
+      margin-left: -34px;
+      margin-top: -31px;
+      border-radius: 12px;
       background: #1e293b;
+      border: 1px solid #64748b;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      font-size: 11px;
     }
-    .build-opt:last-child { margin-bottom: 0; }
-    .build-opt:hover { background: #0284c7; }
+    .circle-piece-btn:hover,
+    .circle-piece-btn.chosen {
+      background: #0284c7;
+      border-color: #facc15;
+    }
+    .circle-piece-btn svg {
+      width: 22px;
+      height: 22px;
+      margin-bottom: 2px;
+    }
 
-    /* دردشة وأدمن */
     #chatBox {
       position: fixed;
       bottom: 14px;
@@ -342,6 +392,7 @@
 
   <div id="hudRoot">
     <div id="crosshair"></div>
+    <div id="holdBuildBarWrap"><div id="holdBuildBarFill"></div></div>
     <div id="toastMsg"></div>
 
     <div id="topStatus">
@@ -360,7 +411,6 @@
       <div id="bagGrid15"></div>
       <div class="bag-actions">
         <button id="moveToHotbarBtn" style="flex:1;">نقل المحدد إلى شريط الـ 5</button>
-        <button id="placePreviewBtn" style="flex:1;background:#16a34a;">تثبيت معاينة البناء</button>
       </div>
       <div id="dropZone">اسحب أي غرض هنا أو اضغط لرميه في العالم</div>
     </div>
@@ -380,7 +430,7 @@
       <div class="craft-item">
         <div class="craft-info">
           <strong>فأس</strong>
-          <span>50 خشب + 50 حجر + 2 حبل (خشب فقط)</span>
+          <span>50 خشب + 50 حجر + 2 حبل (خشب فقط - ضرر 5)</span>
         </div>
         <button data-craft="axe">صنع</button>
       </div>
@@ -388,7 +438,7 @@
       <div class="craft-item">
         <div class="craft-info">
           <strong>معول</strong>
-          <span>50 خشب + 50 حجر + 2 حبل (حجر فقط)</span>
+          <span>50 خشب + 50 حجر + 2 حبل (حجر فقط - ضرر 5)</span>
         </div>
         <button data-craft="pickaxe">صنع</button>
       </div>
@@ -396,22 +446,54 @@
       <div class="craft-item">
         <div class="craft-info">
           <strong>مخطط بناء</strong>
-          <span>1 ورق (زر يمين للبناء بـ 5 خشب)</span>
+          <span>1 ورق (زر يمين للدائرة + ضغط أيسر 1ث للبناء)</span>
         </div>
         <button data-craft="blueprint">صنع</button>
       </div>
     </div>
 
-    <!-- قائمة البناء بالزر الأيمن عند حمل مخطط بناء -->
-    <div id="buildWheel">
-      <div style="font-size:12px;color:#38bdf8;margin-bottom:6px;text-align:center;">
-        اختر قطعة البناء (5 خشب)
-      </div>
-      <button class="build-opt" data-piece="floor">أرضية (5 خشب)</button>
-      <button class="build-opt" data-piece="wall">جدار (5 خشب)</button>
-      <button class="build-opt" data-piece="ceiling">سقف (5 خشب)</button>
-      <button class="build-opt" data-piece="doorframe">إطار باب (5 خشب)</button>
-      <button class="build-opt" data-piece="door">باب (5 خشب)</button>
+    <!-- دائرة البناء عند النقر بزر الفأرة الأيمن ومخطط البناء في اليد -->
+    <div id="buildCircleMenu">
+      <div class="circle-center">اختر للبناء<br/>(أيسر 1ث)</div>
+
+      <button class="circle-piece-btn chosen" data-piece="floor" style="left:50%;top:14%;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2">
+          <polygon points="3,15 12,10 21,15 12,20" />
+        </svg>
+        <span>أرضية</span>
+      </button>
+
+      <button class="circle-piece-btn" data-piece="ceiling" style="left:86%;top:50%;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2">
+          <polygon points="3,11 12,6 21,11 12,16" />
+          <line x1="12" y1="16" x2="12" y2="20" />
+        </svg>
+        <span>سقف</span>
+      </button>
+
+      <button class="circle-piece-btn" data-piece="doorframe" style="left:50%;top:86%;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fb923c" stroke-width="2">
+          <rect x="5" y="4" width="14" height="16" />
+          <rect x="9" y="8" width="6" height="12" />
+        </svg>
+        <span>إطار باب</span>
+      </button>
+
+      <button class="circle-piece-btn" data-piece="door" style="left:14%;top:50%;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2">
+          <rect x="6" y="4" width="12" height="16" />
+          <circle cx="15" cy="12" r="1.2" fill="#4ade80" />
+        </svg>
+        <span>باب</span>
+      </button>
+
+      <button class="circle-piece-btn" data-piece="wall" style="left:75%;top:25%;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#e2e8f0" stroke-width="2">
+          <rect x="4" y="5" width="16" height="14" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+        </svg>
+        <span>جدار</span>
+      </button>
     </div>
 
     <!-- شريط الخانات الخمس السفلي -->
