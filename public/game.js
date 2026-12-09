@@ -24,7 +24,6 @@ window.addEventListener("resize", () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// بداية صباحية مشرقة مع شمس واضحة
 const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x1e293b, 1.35);
 scene.add(hemiLight);
 
@@ -39,7 +38,6 @@ const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.45);
 dirLight.position.copy(sunMesh.position);
 scene.add(dirLight);
 
-// بحر واسع للسباحة بين الجزر
 const seaMesh = new THREE.Mesh(
   new THREE.PlaneGeometry(1800, 1800),
   new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25, metalness: 0.35 })
@@ -48,7 +46,6 @@ seaMesh.rotation.x = -Math.PI / 2;
 seaMesh.position.y = 0;
 scene.add(seaMesh);
 
-// جزر متباعدة عن بعضها مع هضاب
 const ISLANDS = [
   { id: "isl-center", name: "جزيرة البداية", x: 0, z: 0, radius: 56, height: 2.2, color: 0x2d6a4f, hillRadius: 18, hillHeight: 5.2 },
   { id: "isl-north", name: "الجزيرة الشمالية", x: 0, z: -155, radius: 48, height: 2.0, color: 0x2b6cb0, hillRadius: 15, hillHeight: 4.8 },
@@ -80,7 +77,7 @@ for (const isl of ISLANDS) {
   scene.add(hillMesh);
 }
 
-// اليد ثلاثية الأبعاد للمنظور الأول
+// اليد والحجر اليدوي في المنظور الأول
 const handGroup = new THREE.Group();
 const armMesh = new THREE.Mesh(
   new THREE.BoxGeometry(0.16, 0.16, 0.55),
@@ -89,6 +86,15 @@ const armMesh = new THREE.Mesh(
 armMesh.position.set(0.32, -0.28, -0.52);
 armMesh.rotation.set(0.2, -0.2, 0);
 handGroup.add(armMesh);
+
+const starterStoneHeldMesh = new THREE.Mesh(
+  new THREE.DodecahedronGeometry(0.14, 0),
+  new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 })
+);
+starterStoneHeldMesh.position.set(0.32, -0.24, -0.78);
+starterStoneHeldMesh.visible = false;
+handGroup.add(starterStoneHeldMesh);
+
 camera.add(handGroup);
 scene.add(camera);
 
@@ -99,7 +105,6 @@ let playerName = "";
 let isAdminPlayer = false;
 let selfId = null;
 
-// موارد الجزر: دم 100 + كثافة عالية + ريسبون كل 100 ثانية
 let worldResources = [];
 const resourceMeshes = new Map();
 const structureMeshes = [];
@@ -197,10 +202,10 @@ function respawnAllResources100s() {
 }
 setInterval(respawnAllResources100s, 100000);
 
-// الحقيبة وشريط الـ 5 خانات (بداية بحجر واحد فقط)
 const HOTBAR_SIZE = 5;
 const BAG_SIZE = 15;
 
+// الخانة الأولى تبدأ بحجر للضرب، والخانة الثانية فارغة لتظهر اليد وحدها عند اختيارها
 let hotbarSlots = [
   { type: "starter_stone", count: 1 },
   null,
@@ -214,7 +219,6 @@ let bag15Slots = Array.from({ length: BAG_SIZE }, () => null);
 let selectedBagIndex = 0;
 let tabDrawerOpen = false;
 
-// البناء بالدائرة بالزر الأيمن + ضغط مطول 1 ثانية بالزر الأيسر + تلاصق بزوايا قائمة مضبوطة
 let selectedBuildPiece = "floor";
 let buildCircleOpen = false;
 let isHoldingLeftBuild = false;
@@ -223,7 +227,6 @@ const BUILD_HOLD_DURATION = 1.0;
 let buildPreviewMesh = null;
 let buildPreviewPos = { x: 0, y: 1.5, z: -4.5, rotY: 0 };
 
-// حركة الشخصية: مشي + جري (Z / ز) + قفز (Space) + سباحة
 const playerPos = { x: 0, y: 2.1, z: 0 };
 let velY = 0;
 let isGrounded = true;
@@ -232,7 +235,7 @@ let pitch = -0.05;
 let isPointerLocked = false;
 const MOUSE_SENSITIVITY = 0.0024;
 let handSwingTimer = 0;
-let dayTime = 0.22; // يبدأ في الصباح
+let dayTime = 0.22;
 
 const keys = {};
 
@@ -249,7 +252,7 @@ function showToast(msg) {
 
 function getItemLabel(type) {
   const map = {
-    starter_stone: "حجر يدوي",
+    starter_stone: "حجر للضرب",
     wood: "خشب",
     leaf: "ورق",
     stone: "حجر",
@@ -469,7 +472,10 @@ function renderAllSlots() {
   }
 
   const currentHot = hotbarSlots[activeHotbarIndex];
-  handGroup.visible = !currentHot;
+  // عندما لا يوجد شيء في الخانة (يد)، تظهر اليد فقط. عندما يكون حجر للضرب، يظهر الحجر مع اليد
+  handGroup.visible = !currentHot || currentHot.type === "starter_stone";
+  starterStoneHeldMesh.visible = Boolean(currentHot && currentHot.type === "starter_stone");
+
   if (!hasBlueprintEquipped()) {
     buildCircleOpen = false;
     const cm = document.getElementById("buildCircleMenu");
@@ -500,7 +506,7 @@ dropZone?.addEventListener("click", () => {
   if (bag15Slots[selectedBagIndex]) dropFromBagSlot(selectedBagIndex);
 });
 
-function formatPlayerBadge(name, adminFlag) {
+function formatChatSender(name, adminFlag) {
   if (adminFlag) {
     return `👑 <span class="rainbow-name">${name}</span>`;
   }
@@ -525,7 +531,7 @@ function startGameSession() {
   isGrounded = true;
   yaw = 0;
   pitch = -0.05;
-  dayTime = 0.22; // صباح مشرق عند الدخول
+  dayTime = 0.22;
 
   if (errEl) errEl.textContent = "";
   if (overlay) overlay.style.display = "none";
@@ -533,7 +539,11 @@ function startGameSession() {
 
   renderAllSlots();
 
-  try { socket.emit("player:rename", playerName); } catch (_) {}
+  try {
+    // إذا كان الأدمن nouhe1VS1000 لا يُظهر اسمه في شاشة اللعب
+    socket.emit("player:rename", isAdminPlayer ? "مخفي" : playerName);
+  } catch (_) {}
+
   try {
     if (canvas && canvas.requestPointerLock) {
       const p = canvas.requestPointerLock();
@@ -542,9 +552,9 @@ function startGameSession() {
   } catch (_) {}
 
   if (isAdminPlayer) {
-    showToast("أهلاً بالأدمن 👑 nouhe1VS1000 — أوامر الشات: /respawn ، /give ، /say");
+    showToast("وضع الأدمن نشط (اسمك مخفي في شاشة اللعب) — أوامر الشات: /respawn ، /give ، /say");
   } else {
-    showToast(`أهلاً ${playerName}! معك 1 حجر — (Z) للجري، (Space) للقفز، (ك) للشات`);
+    showToast(`أهلاً ${playerName}! (Z) للجري، (Space) للقفز، (ك) للشات`);
   }
 }
 
@@ -668,13 +678,13 @@ function hitResource(resourceItem, meshGroup) {
     resourceItem.hp = Math.max(0, resourceItem.hp - 2);
     if (rType === "stone") {
       addItemToInventory("stone", 1);
-      showToast(`حجر أولي (-2 دم -> ${resourceItem.hp}/100) | +1 حجر`);
+      showToast(`حجر للضرب (-2 دم -> ${resourceItem.hp}/100) | +1 حجر`);
     } else if (rType === "tree" || rType === "wood") {
       addItemToInventory("wood", 1);
-      showToast(`حجر أولي (-2 دم -> ${resourceItem.hp}/100) | +1 خشب`);
+      showToast(`حجر للضرب (-2 دم -> ${resourceItem.hp}/100) | +1 خشب`);
     } else if (rType === "leaf") {
       addItemToInventory("leaf", 1);
-      showToast(`حجر أولي (-2 دم -> ${resourceItem.hp}/100) | +1 ورق`);
+      showToast(`حجر للضرب (-2 دم -> ${resourceItem.hp}/100) | +1 ورق`);
     }
   } else if (toolType === "axe") {
     if (rType === "tree" || rType === "wood") {
@@ -731,7 +741,6 @@ function updateBuildPreviewVisibility() {
   buildPreviewMesh.visible = isLoggedIn && hasBlueprintEquipped();
 }
 
-// تلاصق بزوايا قائمة مضبوطة (مضاعفات 4.5 للعرض/العمق وزوايا 90 درجة)
 function computeSnappedBuildPosition() {
   const gridStep = 4.5;
   const snappedYaw = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2);
@@ -783,7 +792,7 @@ function placeStructureAt(kind, x, y, z, rotY = 0) {
   showToast(`تم بناء ${getItemLabel(kind)} (5 خشب) بتلاصق زاوية مضبوط`);
 }
 
-// فتح دائرة البناء بالزر الأيمن حتى أثناء المشي عندما يكون مخطط البناء في اليد
+// زر الفأرة الأيمن مع مخطط البناء: يفتح الدائرة حتى أثناء الجري/المشي دون إظهار مؤشر الفأرة
 const buildCircleMenu = document.getElementById("buildCircleMenu");
 canvas.addEventListener("contextmenu", (e) => {
   e.preventDefault();
@@ -796,9 +805,8 @@ canvas.addEventListener("contextmenu", (e) => {
   if (buildCircleMenu) {
     buildCircleMenu.style.display = buildCircleOpen ? "block" : "none";
   }
-  if (buildCircleOpen && document.pointerLockElement === canvas && document.exitPointerLock) {
-    try { document.exitPointerLock(); } catch (_) {}
-  } else if (!buildCircleOpen && canvas.requestPointerLock) {
+  // إبقاء pointer lock مفعلاً حتى لا يظهر مؤشر الفأرة أثناء الحركة
+  if (canvas.requestPointerLock && document.pointerLockElement !== canvas) {
     try {
       const p = canvas.requestPointerLock();
       if (p && typeof p.catch === "function") p.catch(() => {});
@@ -807,18 +815,19 @@ canvas.addEventListener("contextmenu", (e) => {
 });
 
 document.querySelectorAll(".circle-piece-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
     document.querySelectorAll(".circle-piece-btn").forEach((b) => b.classList.remove("chosen"));
     btn.classList.add("chosen");
     selectedBuildPiece = btn.getAttribute("data-piece") || "floor";
     buildCircleOpen = false;
     if (buildCircleMenu) buildCircleMenu.style.display = "none";
     updateBuildPreviewVisibility();
-    showToast(`تم تعيين ${getItemLabel(selectedBuildPiece)} — اضغط مطولاً 1 ثانية بالزر الأيسر للبناء`);
+    showToast(`معاينة ${getItemLabel(selectedBuildPiece)} ظاهرة — اضغط مطولاً 1 ثانية بالزر الأيسر للبناء`);
   });
 });
 
-// الضغط المطول 1 ثانية بالزر الأيسر للبناء أو النقر للتجميع
+// الضغط المطول 1 ثانية بالزر الأيسر للبناء أو النقر للضرب والتجميع
 const raycaster = new THREE.Raycaster();
 const holdWrap = document.getElementById("holdBuildBarWrap");
 const holdFill = document.getElementById("holdBuildBarFill");
@@ -887,7 +896,6 @@ window.addEventListener("mouseup", (e) => {
   }
 });
 
-// الصنع من قائمة اليمين عند ضغط Tab
 document.querySelectorAll("[data-craft]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const kind = btn.getAttribute("data-craft");
@@ -943,7 +951,6 @@ function canStandAt(nx, nz) {
   return true;
 }
 
-// الشات + أوامر الأدمن الخاصة بـ nouhe1VS1000 فقط
 function appendChat(html) {
   const box = document.getElementById("chatMessages");
   if (!box) return;
@@ -998,7 +1005,7 @@ document.getElementById("chatForm")?.addEventListener("submit", (e) => {
 
   if (!handleAdminChatCommand(text)) {
     socket.emit("chat:message", text);
-    appendChat(`${formatPlayerBadge(playerName || "لاعب", isAdminPlayer)}: ${text}`);
+    appendChat(`${formatChatSender(playerName || "لاعب", isAdminPlayer)}: ${text}`);
   }
 
   input.value = "";
@@ -1017,7 +1024,7 @@ socket.on("world:init", (data) => {
 
 socket.on("chat:message", (msg) => {
   const senderIsAdmin = msg.senderName === ADMIN_ONLY_NAME;
-  appendChat(`${formatPlayerBadge(msg.senderName || "لاعب", senderIsAdmin)}: ${msg.text}`);
+  appendChat(`${formatChatSender(msg.senderName || "لاعب", senderIsAdmin)}: ${msg.text}`);
 });
 socket.on("chat:system", (txt) => {
   appendChat(`<span style="color:#facc15;">• ${txt}</span>`);
@@ -1029,7 +1036,6 @@ let lastSync = 0;
 function animate(now) {
   const dt = Math.min(clock.getDelta(), 0.05);
 
-  // دورة ليل ونهار تبدأ من الصباح مع حركة الشمس
   dayTime = (dayTime + dt * 0.012) % 1;
   const angle = dayTime * Math.PI * 2;
   sunMesh.position.set(Math.cos(angle) * 150, Math.max(-30, Math.sin(angle) * 150), -90);
@@ -1097,9 +1103,10 @@ function animate(now) {
     const zoneLabel = currentIsl ? currentIsl.name : "سباحة في البحر";
     const modeLabel = isSwimming ? "يسبح" : isRunning ? "يجري" : "يمشي";
     const timeLabel = isDay ? "الصباح" : "الليل";
+    const shownPlayerLabel = isAdminPlayer ? "مخفي" : playerName;
     const infoEl = document.getElementById("playerInfoText");
     if (infoEl) {
-      infoEl.innerHTML = `اللاعب: ${formatPlayerBadge(playerName, isAdminPlayer)} | ${zoneLabel} (${modeLabel}) | ${timeLabel}`;
+      infoEl.textContent = `اللاعب: ${shownPlayerLabel} | ${zoneLabel} (${modeLabel}) | ${timeLabel}`;
     }
 
     for (let i = droppedItemMeshes.length - 1; i >= 0; i--) {
