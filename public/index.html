@@ -105,7 +105,7 @@
       height: 10px;
       margin-left: -5px;
       margin-top: -5px;
-      border: 2px solid rgba(255, 255, 255, 0.85);
+      border: 2px solid rgba(255, 255, 255, 0.9);
       border-radius: 50%;
       pointer-events: none !important;
       z-index: 60;
@@ -144,6 +144,34 @@
       font-size: 13px;
     }
 
+    /* شريط صحة دائري يبدأ بـ 70 */
+    #healthCircleWrap {
+      position: fixed;
+      top: 12px;
+      right: 16px;
+      width: 76px;
+      height: 76px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #334155;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 75;
+    }
+    #healthCircleSvg {
+      width: 68px;
+      height: 68px;
+      transform: rotate(-90deg);
+    }
+    #healthCircleText {
+      position: absolute;
+      font-size: 15px;
+      font-weight: 900;
+      color: #4ade80;
+      pointer-events: none;
+    }
+
     .rainbow-name {
       font-weight: 900;
       background: linear-gradient(90deg, #ff2a5f, #ff9f1c, #ffeb3b, #2ec4b6, #3a86ff, #b5179e);
@@ -166,8 +194,8 @@
       z-index: 70;
     }
     .hot-slot {
-      width: 74px;
-      height: 68px;
+      width: 78px;
+      height: 74px;
       background: #0f172a;
       border: 2px solid #334155;
       border-radius: 8px;
@@ -177,6 +205,7 @@
       justify-content: center;
       cursor: pointer;
       position: relative;
+      padding-top: 8px;
     }
     .hot-slot.active {
       border-color: #facc15;
@@ -189,13 +218,17 @@
       font-size: 10px;
       color: #94a3b8;
     }
-    .slot-title { font-size: 12px; font-weight: bold; }
-    .slot-sub { font-size: 11px; color: #4ade80; }
+    .slot-icon {
+      font-size: 18px;
+      line-height: 1.1;
+    }
+    .slot-title { font-size: 11px; font-weight: bold; }
+    .slot-sub { font-size: 10px; color: #4ade80; }
 
     #leftBagDrawer {
       display: none;
       position: fixed;
-      top: 74px;
+      top: 96px;
       left: 12px;
       width: 345px;
       background: rgba(15, 23, 42, 0.95);
@@ -211,7 +244,7 @@
       margin-top: 8px;
     }
     .bag15-cell {
-      height: 58px;
+      height: 62px;
       background: #0f172a;
       border: 1px solid #475569;
       border-radius: 8px;
@@ -243,7 +276,7 @@
     #rightCraftDrawer {
       display: none;
       position: fixed;
-      top: 74px;
+      top: 96px;
       right: 12px;
       width: 320px;
       background: rgba(15, 23, 42, 0.95);
@@ -266,7 +299,7 @@
     .craft-info strong { display: block; font-size: 13px; }
     .craft-info span { font-size: 11px; color: #cbd5e1; }
 
-    /* دائرة البناء عند النقر بزر الفأرة الأيمن ومخطط البناء في اليد */
+    /* دائرة البناء عند النقر بزر الفأرة الأيمن ومخطط البناء في اليد دون إظهار مؤشر الفأرة */
     #buildCircleMenu {
       display: none;
       position: fixed;
@@ -281,14 +314,15 @@
       border: 2px solid #38bdf8;
       box-shadow: 0 0 25px rgba(56, 189, 248, 0.35);
       z-index: 120;
-      cursor: none;
+      cursor: none !important;
+      pointer-events: none;
     }
     .circle-center {
       position: absolute;
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
-      font-size: 12px;
+      font-size: 11px;
       font-weight: bold;
       color: #facc15;
       text-align: center;
@@ -309,9 +343,9 @@
       justify-content: center;
       padding: 4px;
       font-size: 11px;
-      cursor: none;
+      cursor: none !important;
+      pointer-events: none;
     }
-    .circle-piece-btn:hover,
     .circle-piece-btn.chosen {
       background: #0284c7;
       border-color: #facc15;
@@ -326,7 +360,7 @@
       position: fixed;
       bottom: 14px;
       left: 12px;
-      width: 290px;
+      width: 295px;
       background: rgba(15, 23, 42, 0.92);
       border: 1px solid #334155;
       border-radius: 10px;
@@ -392,6 +426,25 @@
       </div>
     </div>
 
+    <!-- شريط صحة دائري يبدأ بـ 70 -->
+    <div id="healthCircleWrap" title="الصحة">
+      <svg id="healthCircleSvg" viewBox="0 0 68 68">
+        <circle cx="34" cy="34" r="28" fill="none" stroke="#334155" stroke-width="6" />
+        <circle
+          id="healthCircleArc"
+          cx="34"
+          cy="34"
+          r="28"
+          fill="none"
+          stroke="#4ade80"
+          stroke-width="6"
+          stroke-dasharray="175.93"
+          stroke-dashoffset="52.78"
+        />
+      </svg>
+      <div id="healthCircleText">70</div>
+    </div>
+
     <div id="leftBagDrawer">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <strong>حقيبة الـ 15 خانة</strong>
@@ -409,7 +462,7 @@
 
       <div class="craft-item">
         <div class="craft-info">
-          <strong>حبل</strong>
+          <strong>🧵 حبل</strong>
           <span>المطلوب: 2 ورق</span>
         </div>
         <button data-craft="rope">صنع</button>
@@ -417,23 +470,23 @@
 
       <div class="craft-item">
         <div class="craft-info">
-          <strong>فأس</strong>
-          <span>50 خشب + 50 حجر + 2 حبل (خشب فقط - ضرر 5)</span>
+          <strong>🪓 فأس</strong>
+          <span>50 خشب + 50 حجر + 2 حبل (خشب/لاعب ضرر 5)</span>
         </div>
         <button data-craft="axe">صنع</button>
       </div>
 
       <div class="craft-item">
         <div class="craft-info">
-          <strong>معول</strong>
-          <span>50 خشب + 50 حجر + 2 حبل (حجر فقط - ضرر 5)</span>
+          <strong>⛏️ معول</strong>
+          <span>50 خشب + 50 حجر + 2 حبل (حجر/لاعب ضرر 5)</span>
         </div>
         <button data-craft="pickaxe">صنع</button>
       </div>
 
       <div class="craft-item">
         <div class="craft-info">
-          <strong>مخطط بناء</strong>
+          <strong>📐 مخطط بناء</strong>
           <span>1 ورق (زر يمين للدائرة + ضغط أيسر 1ث للبناء)</span>
         </div>
         <button data-craft="blueprint">صنع</button>
@@ -441,46 +494,46 @@
     </div>
 
     <div id="buildCircleMenu">
-      <div class="circle-center">اختر للبناء<br/>(أيسر 1ث)</div>
+      <div class="circle-center">1-5 للاختيار<br/>أيسر 1ث للبناء</div>
 
-      <button class="circle-piece-btn chosen" data-piece="floor" style="left:50%;top:14%;">
+      <div class="circle-piece-btn chosen" data-piece="floor" style="left:50%;top:14%;">
         <svg viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2">
           <polygon points="3,15 12,10 21,15 12,20" />
         </svg>
         <span>أرضية</span>
-      </button>
+      </div>
 
-      <button class="circle-piece-btn" data-piece="ceiling" style="left:86%;top:50%;">
+      <div class="circle-piece-btn" data-piece="ceiling" style="left:86%;top:50%;">
         <svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2">
           <polygon points="3,11 12,6 21,11 12,16" />
           <line x1="12" y1="16" x2="12" y2="20" />
         </svg>
         <span>سقف</span>
-      </button>
+      </div>
 
-      <button class="circle-piece-btn" data-piece="doorframe" style="left:50%;top:86%;">
+      <div class="circle-piece-btn" data-piece="doorframe" style="left:50%;top:86%;">
         <svg viewBox="0 0 24 24" fill="none" stroke="#fb923c" stroke-width="2">
           <rect x="5" y="4" width="14" height="16" />
           <rect x="9" y="8" width="6" height="12" />
         </svg>
         <span>إطار باب</span>
-      </button>
+      </div>
 
-      <button class="circle-piece-btn" data-piece="door" style="left:14%;top:50%;">
+      <div class="circle-piece-btn" data-piece="door" style="left:14%;top:50%;">
         <svg viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2">
           <rect x="6" y="4" width="12" height="16" />
           <circle cx="15" cy="12" r="1.2" fill="#4ade80" />
         </svg>
         <span>باب</span>
-      </button>
+      </div>
 
-      <button class="circle-piece-btn" data-piece="wall" style="left:75%;top:25%;">
+      <div class="circle-piece-btn" data-piece="wall" style="left:75%;top:25%;">
         <svg viewBox="0 0 24 24" fill="none" stroke="#e2e8f0" stroke-width="2">
-          <rect x="4" y="5" width="16" height="14" />
+          <rect x="4" y="3" width="16" height="18" />
           <line x1="4" y1="12" x2="20" y2="12" />
         </svg>
-        <span>جدار</span>
-      </button>
+        <span>جدار طويل</span>
+      </div>
     </div>
 
     <div id="hotbar"></div>
@@ -488,7 +541,7 @@
     <div id="chatBox">
       <div id="chatMessages"></div>
       <form id="chatForm">
-        <input id="chatInput" type="text" placeholder="اضغط (ك) لفتح الشات..." autocomplete="off" />
+        <input id="chatInput" type="text" placeholder="اضغط (Enter) للشات..." autocomplete="off" />
         <button type="submit">إرسال</button>
       </form>
     </div>
