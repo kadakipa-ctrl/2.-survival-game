@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KIOKA 3D - منظور الشخص الأول</title>
+  <title>KIOKA 3D - Rust Survival</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -13,6 +13,10 @@
       color: #f8fafc;
       font-family: system-ui, -apple-system, sans-serif;
       user-select: none;
+    }
+    body.build-circle-active,
+    body.build-circle-active * {
+      cursor: none !important;
     }
     #gameCanvas {
       display: block;
@@ -97,6 +101,24 @@
     }
     #hudRoot > * { pointer-events: auto; }
 
+    /* بوصلة علوية بأسلوب Rust */
+    #rustCompass {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid #475569;
+      border-radius: 999px;
+      padding: 5px 18px;
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 1.5px;
+      color: #f8fafc;
+      pointer-events: none !important;
+      z-index: 65;
+    }
+
     #crosshair {
       position: fixed;
       left: 50%;
@@ -144,33 +166,55 @@
       font-size: 13px;
     }
 
-    /* شريط صحة دائري يبدأ بـ 70 */
-    #healthCircleWrap {
+    /* شريط صحة دائري يبدأ بـ 70 + جوع وعطش بأسلوب Rust */
+    #vitalsPanel {
       position: fixed;
       top: 12px;
       right: 16px;
-      width: 76px;
-      height: 76px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
       background: rgba(15, 23, 42, 0.9);
       border: 1px solid #334155;
-      border-radius: 50%;
+      border-radius: 14px;
+      padding: 8px 12px;
+      z-index: 75;
+    }
+    #healthCircleWrap {
+      position: relative;
+      width: 68px;
+      height: 68px;
       display: flex;
       align-items: center;
       justify-content: center;
-      z-index: 75;
     }
     #healthCircleSvg {
-      width: 68px;
-      height: 68px;
+      width: 64px;
+      height: 64px;
       transform: rotate(-90deg);
     }
     #healthCircleText {
       position: absolute;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 900;
       color: #4ade80;
       pointer-events: none;
     }
+    .vital-bars {
+      width: 105px;
+      font-size: 11px;
+    }
+    .vital-row { margin-bottom: 6px; }
+    .vital-row:last-child { margin-bottom: 0; }
+    .vital-track {
+      height: 7px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 2px;
+    }
+    .vital-fill-food { height: 100%; width: 100%; background: #f59e0b; }
+    .vital-fill-water { height: 100%; width: 100%; background: #38bdf8; }
 
     .rainbow-name {
       font-weight: 900;
@@ -218,10 +262,7 @@
       font-size: 10px;
       color: #94a3b8;
     }
-    .slot-icon {
-      font-size: 18px;
-      line-height: 1.1;
-    }
+    .slot-icon { font-size: 18px; line-height: 1.1; }
     .slot-title { font-size: 11px; font-weight: bold; }
     .slot-sub { font-size: 10px; color: #4ade80; }
 
@@ -276,7 +317,7 @@
     #rightCraftDrawer {
       display: none;
       position: fixed;
-      top: 96px;
+      top: 104px;
       right: 12px;
       width: 320px;
       background: rgba(15, 23, 42, 0.95);
@@ -299,22 +340,21 @@
     .craft-info strong { display: block; font-size: 13px; }
     .craft-info span { font-size: 11px; color: #cbd5e1; }
 
-    /* دائرة البناء عند النقر بزر الفأرة الأيمن ومخطط البناء في اليد دون إظهار مؤشر الفأرة */
+    /* دائرة البناء بالزر الأيمن دون مؤشر فأرة */
     #buildCircleMenu {
       display: none;
       position: fixed;
       left: 50%;
       top: 50%;
-      width: 250px;
-      height: 250px;
-      margin-left: -125px;
-      margin-top: -125px;
+      width: 256px;
+      height: 256px;
+      margin-left: -128px;
+      margin-top: -128px;
       border-radius: 50%;
       background: rgba(15, 23, 42, 0.88);
       border: 2px solid #38bdf8;
       box-shadow: 0 0 25px rgba(56, 189, 248, 0.35);
       z-index: 120;
-      cursor: none !important;
       pointer-events: none;
     }
     .circle-center {
@@ -330,9 +370,9 @@
     }
     .circle-piece-btn {
       position: absolute;
-      width: 68px;
+      width: 70px;
       height: 62px;
-      margin-left: -34px;
+      margin-left: -35px;
       margin-top: -31px;
       border-radius: 12px;
       background: #1e293b;
@@ -342,8 +382,7 @@
       align-items: center;
       justify-content: center;
       padding: 4px;
-      font-size: 11px;
-      cursor: none !important;
+      font-size: 10px;
       pointer-events: none;
     }
     .circle-piece-btn.chosen {
@@ -351,8 +390,8 @@
       border-color: #facc15;
     }
     .circle-piece-btn svg {
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
       margin-bottom: 2px;
     }
 
@@ -378,7 +417,7 @@
 
     #toastMsg {
       position: fixed;
-      top: 56px;
+      top: 52px;
       left: 50%;
       transform: translateX(-50%);
       background: rgba(15, 23, 42, 0.92);
@@ -396,7 +435,7 @@
   <div id="loginOverlay">
     <div class="login-card">
       <h1>KIOKA 3D</h1>
-      <p>تسجيل الدخول لبدء البقاء في عالم الجزر ثلاثي الأبعاد</p>
+      <p>عالم البقاء ثلاثي الأبعاد بأسلوب Rust</p>
       <form id="loginForm">
         <div class="field">
           <label for="loginName">اسم اللاعب</label>
@@ -415,6 +454,7 @@
   <canvas id="gameCanvas"></canvas>
 
   <div id="hudRoot">
+    <div id="rustCompass">N • NE • E • SE • S • SW • W • NW</div>
     <div id="crosshair"></div>
     <div id="holdBuildBarWrap"><div id="holdBuildBarFill"></div></div>
     <div id="toastMsg"></div>
@@ -426,23 +466,34 @@
       </div>
     </div>
 
-    <!-- شريط صحة دائري يبدأ بـ 70 -->
-    <div id="healthCircleWrap" title="الصحة">
-      <svg id="healthCircleSvg" viewBox="0 0 68 68">
-        <circle cx="34" cy="34" r="28" fill="none" stroke="#334155" stroke-width="6" />
-        <circle
-          id="healthCircleArc"
-          cx="34"
-          cy="34"
-          r="28"
-          fill="none"
-          stroke="#4ade80"
-          stroke-width="6"
-          stroke-dasharray="175.93"
-          stroke-dashoffset="52.78"
-        />
-      </svg>
-      <div id="healthCircleText">70</div>
+    <div id="vitalsPanel">
+      <div id="healthCircleWrap" title="الصحة">
+        <svg id="healthCircleSvg" viewBox="0 0 68 68">
+          <circle cx="34" cy="34" r="28" fill="none" stroke="#334155" stroke-width="6" />
+          <circle
+            id="healthCircleArc"
+            cx="34"
+            cy="34"
+            r="28"
+            fill="none"
+            stroke="#4ade80"
+            stroke-width="6"
+            stroke-dasharray="175.93"
+            stroke-dashoffset="52.78"
+          />
+        </svg>
+        <div id="healthCircleText">70</div>
+      </div>
+      <div class="vital-bars">
+        <div class="vital-row">
+          <span>🍖 جوع: <strong id="foodVal">100</strong></span>
+          <div class="vital-track"><div id="foodBar" class="vital-fill-food"></div></div>
+        </div>
+        <div class="vital-row">
+          <span>💧 عطش: <strong id="waterVal">100</strong></span>
+          <div class="vital-track"><div id="waterBar" class="vital-fill-water"></div></div>
+        </div>
+      </div>
     </div>
 
     <div id="leftBagDrawer">
@@ -494,7 +545,7 @@
     </div>
 
     <div id="buildCircleMenu">
-      <div class="circle-center">1-5 للاختيار<br/>أيسر 1ث للبناء</div>
+      <div class="circle-center">عجلة الماوس / 1-5<br/>أيسر 1ث للبناء</div>
 
       <div class="circle-piece-btn chosen" data-piece="floor" style="left:50%;top:14%;">
         <svg viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2">
