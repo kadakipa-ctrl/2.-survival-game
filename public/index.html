@@ -41,7 +41,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      z-index: 200;
+      z-index: 9999;
     }
     .login-card {
       width: 360px;
@@ -92,6 +92,7 @@
       padding: 10px;
       font-size: 15px;
       margin-top: 6px;
+      cursor: pointer;
     }
     #loginError {
       color: #f87171;
@@ -442,7 +443,7 @@
     <div class="login-card">
       <h1>KIOKA 3D</h1>
       <p>عالم البقاء ثلاثي الأبعاد بأسلوب Rust</p>
-      <form id="loginForm">
+      <div id="loginForm">
         <div class="field">
           <label for="loginName">اسم اللاعب</label>
           <input id="loginName" type="text" placeholder="أدخل اسمك..." maxlength="18" />
@@ -451,11 +452,44 @@
           <label for="loginPass">كلمة المرور</label>
           <input id="loginPass" type="password" placeholder="أدخل كلمة المرور..." />
         </div>
-        <button id="enterGameBtn" type="button" onclick="window.startGameSession && window.startGameSession()">ابدأ اللعب</button>
+        <button id="enterGameBtn" type="button">ابدأ اللعب</button>
         <div id="loginError"></div>
-      </form>
+      </div>
     </div>
   </div>
+
+  <script>
+    (function () {
+      function forceEnterGame(e) {
+        if (e && typeof e.preventDefault === "function") e.preventDefault();
+        var overlay = document.getElementById("loginOverlay");
+        var hud = document.getElementById("hudRoot");
+        if (overlay) overlay.style.setProperty("display", "none", "important");
+        if (hud) hud.style.setProperty("display", "block", "important");
+        document.body.classList.add("in-game");
+        window.__GAME_STARTED__ = true;
+        if (typeof window.__ON_GAME_START__ === "function") {
+          try { window.__ON_GAME_START__(); } catch (err) { console.error(err); }
+        }
+      }
+      window.__FORCE_ENTER_GAME__ = forceEnterGame;
+
+      function attachBtn() {
+        var btn = document.getElementById("enterGameBtn");
+        if (btn && !btn.__boundEnter) {
+          btn.__boundEnter = true;
+          btn.addEventListener("click", forceEnterGame, true);
+          btn.addEventListener("pointerdown", forceEnterGame, true);
+        }
+      }
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", attachBtn);
+      } else {
+        attachBtn();
+      }
+      setInterval(attachBtn, 250);
+    })();
+  </script>
 
   <canvas id="gameCanvas"></canvas>
 
