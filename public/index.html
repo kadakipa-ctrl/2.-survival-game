@@ -14,10 +14,6 @@
       font-family: system-ui, -apple-system, sans-serif;
       user-select: none;
     }
-    body.build-circle-active,
-    body.build-circle-active * {
-      cursor: none !important;
-    }
     #gameCanvas {
       display: block;
       width: 100vw;
@@ -101,7 +97,6 @@
     }
     #hudRoot > * { pointer-events: auto; }
 
-    /* بوصلة علوية بأسلوب Rust */
     #rustCompass {
       position: fixed;
       top: 10px;
@@ -166,7 +161,6 @@
       font-size: 13px;
     }
 
-    /* شريط صحة دائري يبدأ بـ 70 + جوع وعطش بأسلوب Rust */
     #vitalsPanel {
       position: fixed;
       top: 12px;
@@ -340,22 +334,22 @@
     .craft-info strong { display: block; font-size: 13px; }
     .craft-info span { font-size: 11px; color: #cbd5e1; }
 
-    /* دائرة البناء بالزر الأيمن دون مؤشر فأرة */
+    /* دائرة البناء: تظهر بالزر الأيمن ومعها مؤشر الفأرة للنقر مباشرة على أي قطعة */
     #buildCircleMenu {
       display: none;
       position: fixed;
       left: 50%;
       top: 50%;
-      width: 256px;
-      height: 256px;
-      margin-left: -128px;
-      margin-top: -128px;
+      width: 268px;
+      height: 268px;
+      margin-left: -134px;
+      margin-top: -134px;
       border-radius: 50%;
-      background: rgba(15, 23, 42, 0.88);
+      background: rgba(15, 23, 42, 0.92);
       border: 2px solid #38bdf8;
-      box-shadow: 0 0 25px rgba(56, 189, 248, 0.35);
+      box-shadow: 0 0 28px rgba(56, 189, 248, 0.4);
       z-index: 120;
-      pointer-events: none;
+      cursor: default;
     }
     .circle-center {
       position: absolute;
@@ -370,20 +364,25 @@
     }
     .circle-piece-btn {
       position: absolute;
-      width: 70px;
-      height: 62px;
-      margin-left: -35px;
-      margin-top: -31px;
+      width: 74px;
+      height: 64px;
+      margin-left: -37px;
+      margin-top: -32px;
       border-radius: 12px;
       background: #1e293b;
       border: 1px solid #64748b;
+      color: #f8fafc;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       padding: 4px;
       font-size: 10px;
-      pointer-events: none;
+      cursor: pointer;
+    }
+    .circle-piece-btn:hover {
+      background: #0369a1;
+      border-color: #38bdf8;
     }
     .circle-piece-btn.chosen {
       background: #0284c7;
@@ -545,46 +544,46 @@
     </div>
 
     <div id="buildCircleMenu">
-      <div class="circle-center">عجلة الماوس / 1-5<br/>أيسر 1ث للبناء</div>
+      <div class="circle-center">اضغط على القطعة<br/>أيسر 1ث للبناء</div>
 
-      <div class="circle-piece-btn chosen" data-piece="floor" style="left:50%;top:14%;">
+      <button type="button" class="circle-piece-btn chosen" data-piece="floor" style="left:50%;top:14%;">
         <svg viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2">
           <polygon points="3,15 12,10 21,15 12,20" />
         </svg>
         <span>أرضية</span>
-      </div>
+      </button>
 
-      <div class="circle-piece-btn" data-piece="ceiling" style="left:86%;top:50%;">
+      <button type="button" class="circle-piece-btn" data-piece="ceiling" style="left:86%;top:50%;">
         <svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2">
           <polygon points="3,11 12,6 21,11 12,16" />
           <line x1="12" y1="16" x2="12" y2="20" />
         </svg>
         <span>سقف</span>
-      </div>
+      </button>
 
-      <div class="circle-piece-btn" data-piece="doorframe" style="left:50%;top:86%;">
+      <button type="button" class="circle-piece-btn" data-piece="doorframe" style="left:50%;top:86%;">
         <svg viewBox="0 0 24 24" fill="none" stroke="#fb923c" stroke-width="2">
           <rect x="5" y="4" width="14" height="16" />
           <rect x="9" y="8" width="6" height="12" />
         </svg>
-        <span>إطار باب</span>
-      </div>
+        <span>فتحة باب</span>
+      </button>
 
-      <div class="circle-piece-btn" data-piece="door" style="left:14%;top:50%;">
+      <button type="button" class="circle-piece-btn" data-piece="door" style="left:14%;top:50%;">
         <svg viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2">
           <rect x="6" y="4" width="12" height="16" />
           <circle cx="15" cy="12" r="1.2" fill="#4ade80" />
         </svg>
         <span>باب</span>
-      </div>
+      </button>
 
-      <div class="circle-piece-btn" data-piece="wall" style="left:75%;top:25%;">
+      <button type="button" class="circle-piece-btn" data-piece="wall" style="left:75%;top:25%;">
         <svg viewBox="0 0 24 24" fill="none" stroke="#e2e8f0" stroke-width="2">
           <rect x="4" y="3" width="16" height="18" />
           <line x1="4" y1="12" x2="20" y2="12" />
         </svg>
         <span>جدار طويل</span>
-      </div>
+      </button>
     </div>
 
     <div id="hotbar"></div>
