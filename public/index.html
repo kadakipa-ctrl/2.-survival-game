@@ -18,6 +18,16 @@
     body.in-game * {
       cursor: none !important;
     }
+    body.in-game.tab-open,
+    body.in-game.tab-open * {
+      cursor: auto !important;
+    }
+    body.in-game.tab-open button,
+    body.in-game.tab-open .hot-slot,
+    body.in-game.tab-open .bag15-cell,
+    body.in-game.tab-open #dropZone {
+      cursor: pointer !important;
+    }
     #gameCanvas {
       display: block;
       width: 100vw;
@@ -76,6 +86,7 @@
       color: #fff;
       font-weight: bold;
     }
+    button:hover { background: #0369a1; }
     #enterGameBtn {
       width: 100%;
       padding: 10px;
@@ -98,6 +109,14 @@
       z-index: 50;
     }
     #hudRoot > * { pointer-events: none; }
+    #hudRoot #leftBagDrawer,
+    #hudRoot #rightCraftDrawer,
+    #hudRoot #leftBagDrawer *,
+    #hudRoot #rightCraftDrawer *,
+    #hudRoot #hotbar,
+    #hudRoot #hotbar * {
+      pointer-events: auto;
+    }
 
     #rustCompass {
       position: fixed;
@@ -490,7 +509,7 @@
       </div>
       <div id="bagGrid15"></div>
       <div class="bag-actions">
-        <button id="moveToHotbarBtn" style="flex:1;">نقل المحدد إلى شريط الـ 5</button>
+        <button id="moveToHotbarBtn" type="button" style="flex:1;">نقل المحدد إلى شريط الـ 5</button>
       </div>
       <div id="dropZone">اسحب أي غرض هنا أو اضغط لرميه في العالم</div>
     </div>
@@ -503,7 +522,7 @@
           <strong>🧵 حبل</strong>
           <span>المطلوب: 2 ورق</span>
         </div>
-        <button data-craft="rope">صنع</button>
+        <button type="button" data-craft="rope">صنع</button>
       </div>
 
       <div class="craft-item">
@@ -511,7 +530,7 @@
           <strong>🪓 فأس</strong>
           <span>50 خشب + 50 حجر + 2 حبل (خشب/لاعب ضرر 5)</span>
         </div>
-        <button data-craft="axe">صنع</button>
+        <button type="button" data-craft="axe">صنع</button>
       </div>
 
       <div class="craft-item">
@@ -519,7 +538,7 @@
           <strong>⛏️ معول</strong>
           <span>50 خشب + 50 حجر + 2 حبل (حجر/لاعب ضرر 5)</span>
         </div>
-        <button data-craft="pickaxe">صنع</button>
+        <button type="button" data-craft="pickaxe">صنع</button>
       </div>
 
       <div class="craft-item">
@@ -527,7 +546,7 @@
           <strong>📐 مخطط بناء</strong>
           <span>1 ورق (زر يمين للدائرة + ضغط أيسر 1ث للبناء)</span>
         </div>
-        <button data-craft="blueprint">صنع</button>
+        <button type="button" data-craft="blueprint">صنع</button>
       </div>
     </div>
 
