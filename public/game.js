@@ -324,6 +324,12 @@ let bag15Slots = Array.from({ length: BAG_SIZE }, () => null);
 let selectedBagIndex = 0;
 let tabDrawerOpen = false;
 
+// مقاسات التصاق دقيقة وموحدة للبناء
+const GRID_SIZE = 4.5;
+const FLOOR_THICKNESS = 0.4;
+const WALL_HEIGHT = 4.4;
+const CEILING_OFFSET = FLOOR_THICKNESS / 2 + WALL_HEIGHT + FLOOR_THICKNESS / 2; // 4.8
+
 const BUILD_ORDER = ["floor", "ceiling", "doorframe", "door", "wall"];
 let selectedBuildPiece = "floor";
 let buildCircleOpen = false;
@@ -331,7 +337,7 @@ let isHoldingLeftBuild = false;
 let buildHoldElapsed = 0;
 const BUILD_HOLD_DURATION = 1.0;
 let buildPreviewGroup = null;
-let buildPreviewPos = { x: 0, y: 2.0, z: -4.5, rotY: 0 };
+let buildPreviewPos = { x: 0, y: 2.4, z: -4.5, rotY: 0 };
 
 const playerPos = { x: 0, y: 2.1, z: 0 };
 let velY = 0;
@@ -523,21 +529,20 @@ function hasBlueprintEquipped() {
   return Boolean(hot && hot.type === "blueprint");
 }
 
+function requestLockNoCursor() {
+  if (!isLoggedIn || !canvas || !canvas.requestPointerLock) return;
+  try {
+    const p = canvas.requestPointerLock();
+    if (p && typeof p.catch === "function") p.catch(() => {});
+  } catch (_) {}
+}
+
+// الدائرة تفتح بالزر الأيمن دون إظهار مؤشر الفأرة أبداً
 function setBuildCircleState(open) {
   buildCircleOpen = open && hasBlueprintEquipped();
   const cm = document.getElementById("buildCircleMenu");
   if (cm) cm.style.display = buildCircleOpen ? "block" : "none";
-
-  if (buildCircleOpen) {
-    if (document.pointerLockElement === canvas && document.exitPointerLock) {
-      try { document.exitPointerLock(); } catch (_) {}
-    }
-  } else if (isLoggedIn && canvas.requestPointerLock) {
-    try {
-      const p = canvas.requestPointerLock();
-      if (p && typeof p.catch === "function") p.catch(() => {});
-    } catch (_) {}
-  }
+  requestLockNoCursor();
 }
 
 function selectBuildPieceInCircle(piece) {
@@ -548,17 +553,6 @@ function selectBuildPieceInCircle(piece) {
   rebuildBuildPreviewGroup();
   showToast(`تم اختيار: ${getItemLabel(piece)} — اضغط أيسر 1ث للبناء`);
 }
-
-document.querySelectorAll(".circle-piece-btn").forEach((btn) => {
-  btn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const piece = btn.getAttribute("data-piece");
-    if (piece) {
-      selectBuildPieceInCircle(piece);
-      setBuildCircleState(false);
-    }
-  });
-});
 
 function renderAllSlots() {
   const hotbarEl = document.getElementById("hotbar");
@@ -575,16 +569,6 @@ function renderAllSlots() {
         <span class="slot-title">${meta.label}</span>
         <span class="slot-sub">${slot ? "x" + slot.count : ""}</span>
       `;
-      div.addEventListener("click", () => {
-        activeHotbarIndex = i;
-        renderAllSlots();
-      });
-      div.addEventListener("dragover", (e) => e.preventDefault());
-      div.addEventListener("drop", (e) => {
-        e.preventDefault();
-        const fromBag = Number(e.dataTransfer.getData("text/plain"));
-        if (!Number.isNaN(fromBag)) transferBagToHotbar(fromBag, i);
-      });
       hotbarEl.appendChild(div);
     }
   }
@@ -597,32 +581,11 @@ function renderAllSlots() {
       const meta = slot ? getItemMeta(slot.type) : { icon: "·", label: "—" };
       const cell = document.createElement("div");
       cell.className = "bag15-cell" + (i === selectedBagIndex ? " selected" : "");
-      cell.draggable = Boolean(slot);
       cell.innerHTML = `
         <span style="font-size:15px;">${meta.icon}</span>
         <span style="font-size:10px;font-weight:bold;">${meta.label}</span>
         <span style="font-size:10px;color:#4ade80;">${slot ? "x" + slot.count : ""}</span>
       `;
-
-      cell.addEventListener("click", () => {
-        if (selectedBagIndex !== i && bag15Slots[selectedBagIndex]) {
-          moveBagSlot(selectedBagIndex, i);
-        } else {
-          selectedBagIndex = i;
-          renderAllSlots();
-        }
-      });
-
-      cell.addEventListener("dragstart", (e) => {
-        e.dataTransfer.setData("text/plain", String(i));
-      });
-      cell.addEventListener("dragover", (e) => e.preventDefault());
-      cell.addEventListener("drop", (e) => {
-        e.preventDefault();
-        const fromIdx = Number(e.dataTransfer.getData("text/plain"));
-        if (!Number.isNaN(fromIdx)) moveBagSlot(fromIdx, i);
-      });
-
       bagEl.appendChild(cell);
     }
   }
@@ -649,12 +612,6 @@ document.getElementById("moveToHotbarBtn")?.addEventListener("click", () => {
 });
 
 const dropZone = document.getElementById("dropZone");
-dropZone?.addEventListener("dragover", (e) => e.preventDefault());
-dropZone?.addEventListener("drop", (e) => {
-  e.preventDefault();
-  const idx = Number(e.dataTransfer.getData("text/plain"));
-  if (!Number.isNaN(idx)) dropFromBagSlot(idx);
-});
 dropZone?.addEventListener("click", () => {
   if (bag15Slots[selectedBagIndex]) dropFromBagSlot(selectedBagIndex);
 });
@@ -674,6 +631,7 @@ window.startGameSession = function startGameSession() {
 
   if (overlay) overlay.style.setProperty("display", "none", "important");
   if (hud) hud.style.setProperty("display", "block", "important");
+  document.body.classList.add("in-game");
 
   playerName = (nameInput?.value || "").trim() || "لاعب";
   isAdminPlayer = playerName === ADMIN_ONLY_NAME;
@@ -706,12 +664,7 @@ window.startGameSession = function startGameSession() {
     socket.emit("player:rename", isAdminPlayer ? "مخفي" : playerName);
   } catch (_) {}
 
-  try {
-    if (canvas && canvas.requestPointerLock) {
-      const p = canvas.requestPointerLock();
-      if (p && typeof p.catch === "function") p.catch(() => {});
-    }
-  } catch (_) {}
+  requestLockNoCursor();
 
   try {
     showToast(
@@ -774,6 +727,23 @@ function tryPickupLeafWithF() {
   }
 }
 
+window.addEventListener(
+  "wheel",
+  (e) => {
+    if (!isLoggedIn) return;
+    const dir = e.deltaY > 0 ? 1 : -1;
+    if (buildCircleOpen && hasBlueprintEquipped()) {
+      const curIdx = BUILD_ORDER.indexOf(selectedBuildPiece);
+      const nextIdx = (curIdx + dir + BUILD_ORDER.length) % BUILD_ORDER.length;
+      selectBuildPieceInCircle(BUILD_ORDER[nextIdx]);
+    } else {
+      activeHotbarIndex = (activeHotbarIndex + dir + HOTBAR_SIZE) % HOTBAR_SIZE;
+      renderAllSlots();
+    }
+  },
+  { passive: true }
+);
+
 window.addEventListener("keydown", (e) => {
   if (!isLoggedIn) return;
   const chatInput = document.getElementById("chatInput");
@@ -781,12 +751,7 @@ window.addEventListener("keydown", (e) => {
   if (document.activeElement === chatInput) {
     if (e.key === "Escape") {
       chatInput.blur();
-      if (canvas.requestPointerLock) {
-        try {
-          const p = canvas.requestPointerLock();
-          if (p && typeof p.catch === "function") p.catch(() => {});
-        } catch (_) {}
-      }
+      requestLockNoCursor();
     }
     return;
   }
@@ -811,9 +776,7 @@ window.addEventListener("keydown", (e) => {
     const craftDrawer = document.getElementById("rightCraftDrawer");
     if (bagDrawer) bagDrawer.style.display = tabDrawerOpen ? "block" : "none";
     if (craftDrawer) craftDrawer.style.display = tabDrawerOpen ? "block" : "none";
-    if (tabDrawerOpen && document.pointerLockElement === canvas && document.exitPointerLock) {
-      try { document.exitPointerLock(); } catch (_) {}
-    }
+    if (!tabDrawerOpen) requestLockNoCursor();
     return;
   }
 
@@ -858,10 +821,24 @@ document.addEventListener("pointerlockchange", () => {
 });
 
 window.addEventListener("mousemove", (e) => {
-  if (!isLoggedIn || !isPointerLocked) return;
-  yaw -= e.movementX * MOUSE_SENSITIVITY;
-  pitch -= e.movementY * MOUSE_SENSITIVITY;
-  pitch = Math.max(-1.25, Math.min(1.25, pitch));
+  if (!isLoggedIn) return;
+  if (isPointerLocked) {
+    yaw -= e.movementX * MOUSE_SENSITIVITY;
+    pitch -= e.movementY * MOUSE_SENSITIVITY;
+    pitch = Math.max(-1.25, Math.min(1.25, pitch));
+  }
+  if (buildCircleOpen && hasBlueprintEquipped()) {
+    const dx = e.clientX - window.innerWidth / 2;
+    const dy = e.clientY - window.innerHeight / 2;
+    if (Math.hypot(dx, dy) > 28) {
+      const angle = Math.atan2(dy, dx);
+      if (angle < -1.1 || angle > 2.4) selectBuildPieceInCircle("floor");
+      else if (angle >= -1.1 && angle < -0.1) selectBuildPieceInCircle("wall");
+      else if (angle >= -0.1 && angle < 0.9) selectBuildPieceInCircle("ceiling");
+      else if (angle >= 0.9 && angle < 2.0) selectBuildPieceInCircle("doorframe");
+      else selectBuildPieceInCircle("door");
+    }
+  }
 });
 
 function randomYield2to4() {
@@ -991,6 +968,7 @@ socket.on("player:damaged", (payload) => {
   }
 });
 
+// مجسمات متلاصقة بدقة: الأرضية، الجدار (4.4)، فتحة الباب المفرغة، الباب داخل الفتحة، السقف
 function createPieceMeshGroup(kind, isGhost = false) {
   const grp = new THREE.Group();
   const baseColor = isGhost
@@ -1015,28 +993,28 @@ function createPieceMeshGroup(kind, isGhost = false) {
   });
 
   if (kind === "doorframe") {
-    const leftPost = new THREE.Mesh(new THREE.BoxGeometry(1.1, 4.0, 0.55), mat);
+    const leftPost = new THREE.Mesh(new THREE.BoxGeometry(1.1, WALL_HEIGHT, 0.55), mat);
     leftPost.position.set(-1.7, 0, 0);
 
-    const rightPost = new THREE.Mesh(new THREE.BoxGeometry(1.1, 4.0, 0.55), mat);
+    const rightPost = new THREE.Mesh(new THREE.BoxGeometry(1.1, WALL_HEIGHT, 0.55), mat);
     rightPost.position.set(1.7, 0, 0);
 
-    const topHeader = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.75, 0.55), mat);
-    topHeader.position.set(0, 1.625, 0);
+    const topHeader = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.8, 0.55), mat);
+    topHeader.position.set(0, WALL_HEIGHT / 2 - 0.4, 0);
 
     grp.add(leftPost, rightPost, topHeader);
   } else if (kind === "door") {
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.2, 0.25), mat);
-    leaf.position.set(0, -0.15, 0);
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(2.25, WALL_HEIGHT - 0.85, 0.25), mat);
+    leaf.position.set(0, -0.4, 0);
     grp.add(leaf);
   } else if (kind === "wall") {
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(4.5, 4.4, 0.55), mat);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(GRID_SIZE, WALL_HEIGHT, 0.55), mat);
     grp.add(wall);
   } else if (kind === "floor") {
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.4, 4.5), mat);
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(GRID_SIZE, FLOOR_THICKNESS, GRID_SIZE), mat);
     grp.add(floor);
   } else {
-    const ceil = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.4, 4.6), mat);
+    const ceil = new THREE.Mesh(new THREE.BoxGeometry(GRID_SIZE, FLOOR_THICKNESS, GRID_SIZE), mat);
     grp.add(ceil);
   }
 
@@ -1066,15 +1044,15 @@ function findNearbyDoorframe(x, z) {
   );
 }
 
+// حساب التصاق دقيق وارتفاع موحد للسقف (طابق واحد ثابت فوق الطابق السابق)
 function computeSnappedBuildPosition() {
-  const gridStep = 4.5;
   const snappedYaw = Math.round(yaw / (Math.PI / 2)) * (Math.PI / 2);
 
-  const rawX = playerPos.x - Math.sin(snappedYaw) * gridStep;
-  const rawZ = playerPos.z - Math.cos(snappedYaw) * gridStep;
+  const rawX = playerPos.x - Math.sin(snappedYaw) * GRID_SIZE;
+  const rawZ = playerPos.z - Math.cos(snappedYaw) * GRID_SIZE;
 
-  const sx = Math.round(rawX / gridStep) * gridStep;
-  const sz = Math.round(rawZ / gridStep) * gridStep;
+  const sx = Math.round(rawX / GRID_SIZE) * GRID_SIZE;
+  const sz = Math.round(rawZ / GRID_SIZE) * GRID_SIZE;
 
   if (selectedBuildPiece === "door") {
     const frame = findNearbyDoorframe(sx, sz);
@@ -1084,25 +1062,32 @@ function computeSnappedBuildPosition() {
   }
 
   const surfaceY = getGroundLevelAt(sx, sz);
-  const halfHeightByKind = {
-    floor: 0.25,
-    ceiling: 4.4,
-    wall: 2.2,
-    doorframe: 2.0,
-    door: 1.85
-  };
-  let sy = surfaceY + (halfHeightByKind[selectedBuildPiece] ?? 1.8);
+  const floorCenterY = surfaceY + FLOOR_THICKNESS / 2;
+  const wallCenterY = surfaceY + FLOOR_THICKNESS / 2 + WALL_HEIGHT / 2;
+  const firstCeilingCenterY = surfaceY + FLOOR_THICKNESS / 2 + CEILING_OFFSET;
 
+  // البحث عن أعلى سقف في نفس العمود لإضافة سقف واحد فقط فوقه بارتفاع طابق ثابت
+  let highestCeilingY = null;
   for (const st of structureMeshes) {
-    if (Math.hypot(sx - st.x, sz - st.z) < gridStep * 1.35) {
-      if (selectedBuildPiece === "ceiling") {
-        sy = Math.max(sy, st.y + 3.2);
+    if (st.kind === "ceiling" && Math.hypot(sx - st.x, sz - st.z) < 1.2) {
+      if (highestCeilingY === null || st.y > highestCeilingY) {
+        highestCeilingY = st.y;
       }
-      break;
     }
   }
 
-  sy = Math.max(sy, surfaceY + 0.5);
+  let sy = wallCenterY;
+  if (selectedBuildPiece === "floor") {
+    sy = floorCenterY;
+  } else if (selectedBuildPiece === "ceiling") {
+    sy = highestCeilingY !== null ? highestCeilingY + CEILING_OFFSET : firstCeilingCenterY;
+  } else if (selectedBuildPiece === "wall" || selectedBuildPiece === "doorframe") {
+    // إذا كان هناك سقف منخفض، يلتصق الجدار/الإطار من الأرضية حتى أسفل السقف مباشرة
+    sy = wallCenterY;
+  } else if (selectedBuildPiece === "door") {
+    sy = wallCenterY;
+  }
+
   return { x: sx, y: sy, z: sz, rotY: snappedYaw };
 }
 
@@ -1136,16 +1121,17 @@ function placeStructureAt(kind, x, y, z, rotY = 0) {
     y,
     z,
     rotY,
-    radius: kind === "door" ? 1.2 : 2.25,
-    topY: y + 0.25,
+    radius: kind === "door" ? 1.2 : GRID_SIZE / 2,
+    topY: y + FLOOR_THICKNESS / 2,
     kind,
     isHorizontalDeck
   });
 
   socket.emit("build:structure", { kind, x: x * 10 + 900, y: z * 10 + 650 });
-  showToast(`تم بناء ${getItemLabel(kind)}`);
+  showToast(`تم بناء ${getItemLabel(kind)} بإحكام`);
 }
 
+// زر الفأرة الأيمن يفتح/يغلق دائرة البناء دون إظهار مؤشر الفأرة
 canvas.addEventListener("contextmenu", (e) => {
   e.preventDefault();
   if (!isLoggedIn) return;
@@ -1163,16 +1149,11 @@ const holdFill = document.getElementById("holdBuildBarFill");
 canvas.addEventListener("mousedown", (e) => {
   if (!isLoggedIn || e.button !== 0) return;
 
+  requestLockNoCursor();
+
   if (buildCircleOpen) {
     setBuildCircleState(false);
     return;
-  }
-
-  if (!isPointerLocked && canvas.requestPointerLock) {
-    try {
-      const p = canvas.requestPointerLock();
-      if (p && typeof p.catch === "function") p.catch(() => {});
-    } catch (_) {}
   }
 
   if (hasBlueprintEquipped()) {
@@ -1335,12 +1316,7 @@ document.getElementById("chatForm")?.addEventListener("submit", (e) => {
 
   input.value = "";
   input.blur();
-  if (canvas.requestPointerLock) {
-    try {
-      const p = canvas.requestPointerLock();
-      if (p && typeof p.catch === "function") p.catch(() => {});
-    } catch (_) {}
-  }
+  requestLockNoCursor();
 });
 
 socket.on("world:init", (data) => {
