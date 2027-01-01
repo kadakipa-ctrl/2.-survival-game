@@ -151,6 +151,15 @@ const gltfLoader = typeof THREE.GLTFLoader === "function" ? new THREE.GLTFLoader
 const texLoader = new THREE.TextureLoader();
 const gltfCache = new Map();
 const textureCache = new Map();
+let warnedMissingAsset = false;
+
+function notifyAssetIssue(msg) {
+  console.warn(msg);
+  if (!warnedMissingAsset) {
+    warnedMissingAsset = true;
+    showToast(msg);
+  }
+}
 
 function loadSkinTexture(skinFile, onDone) {
   if (!skinFile) return onDone(null);
@@ -167,7 +176,10 @@ function loadSkinTexture(skinFile, onDone) {
       onDone(tex);
     },
     undefined,
-    () => onDone(null)
+    () => {
+      notifyAssetIssue(`تعذر تحميل السكن ${url} — تأكد من رفعه داخل public/skins`);
+      onDone(null);
+    }
   );
 }
 
@@ -184,7 +196,10 @@ function loadModelTemplate(modelFile, onDone) {
       onDone(gltf.scene);
     },
     undefined,
-    () => onDone(null)
+    () => {
+      notifyAssetIssue(`تعذر تحميل المجسم ${url} — تأكد من رفعه داخل public/models`);
+      onDone(null);
+    }
   );
 }
 
@@ -1067,7 +1082,9 @@ socket.on("connect", () => {
 });
 socket.on("world:init", (data) => {
   selfId = data.selfId;
-  if (Array.isArray(data.players)) for (const p of data.players) upsertRemotePlayer(p);
+  if (Array.isArray(data.players)) {
+    for (const p of data.players) upsertRemotePlayer(p);
+  }
   if (isLoggedIn) syncOwnCharacterToServer();
 });
 socket.on("player:joined", (p) => {
@@ -1076,17 +1093,16 @@ socket.on("player:joined", (p) => {
 });
 socket.on("player:moved", (p) => upsertRemotePlayer(p));
 socket.on("player:character", (p) => {
-  const existing = remotePlayers.get(p?.id);
-  if (existing) {
-    upsertRemotePlayer({
-      id: p.id,
-      name: existing.name,
-      hp: existing.hp,
-      x: (existing.lastX ?? 0) * 10 + 900,
-      y: (existing.lastZ ?? 0) * 10 + 650,
-      character: p.character
-    });
-  }
+  if (!p || !p.id || p.id === selfId) return;
+  const existing = remotePlayers.get(p.id);
+  upsertRemotePlayer({
+    id: p.id,
+    name: existing?.name || "لاعب",
+    hp: existing?.hp ?? 70,
+    x: existing && existing.lastX !== null ? existing.lastX * 10 + 900 : 900,
+    y: existing && existing.lastZ !== null ? existing.lastZ * 10 + 650 : 650,
+    character: p.character
+  });
 });
 socket.on("player:left", (id) => {
   const entry = remotePlayers.get(id);
