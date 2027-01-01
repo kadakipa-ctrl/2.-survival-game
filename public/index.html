@@ -90,7 +90,6 @@
     }
     button:hover { background: #0369a1; }
 
-    /* زر علامة الشخص لاختيار الشخصية */
     #openCharBtn {
       width: 100%;
       display: flex;
@@ -101,12 +100,10 @@
       border: 1px solid #facc15;
       color: #fef08a;
       padding: 9px 12px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       font-size: 14px;
     }
-    #openCharBtn:hover {
-      background: #334155;
-    }
+    #openCharBtn:hover { background: #334155; }
     #selectedCharLabel {
       text-align: center;
       font-size: 12px;
@@ -114,7 +111,6 @@
       margin-bottom: 10px;
     }
 
-    /* نافذة اختيار الشخصية */
     #charSelectModal {
       display: none;
       position: fixed;
@@ -524,7 +520,6 @@
           <input id="loginPass" type="password" placeholder="أدخل كلمة المرور..." />
         </div>
 
-        <!-- زر علامة الشخص (نقر أيسر لاختيار الشخصية) -->
         <button id="openCharBtn" type="button">
           <span style="font-size:20px;">👤</span>
           <span>اختر شخصيتك</span>
@@ -537,7 +532,6 @@
     </div>
   </div>
 
-  <!-- نافذة اختيار الشخصية -->
   <div id="charSelectModal">
     <div class="char-modal-card">
       <h2>👤 اختر شخصيتك قبل الدخول</h2>
@@ -553,23 +547,23 @@
       <div class="char-section-title">2) الشكل (Skin)</div>
       <div class="char-grid skins" id="charSkinGrid">
         <div class="char-option active" data-skin="human-masculine.png" data-label="رجل">
-          <img src="skins/human-masculine.png" alt="رجل" onerror="this.style.display='none'" />
+          <img src="/skins/human-masculine.png" alt="رجل" onerror="this.style.display='none'" />
           رجل
         </div>
         <div class="char-option" data-skin="human-feminine.png" data-label="امرأة">
-          <img src="skins/human-feminine.png" alt="امرأة" onerror="this.style.display='none'" />
+          <img src="/skins/human-feminine.png" alt="امرأة" onerror="this.style.display='none'" />
           امرأة
         </div>
         <div class="char-option" data-skin="shadow-creature.png" data-label="مخلوق الظل">
-          <img src="skins/shadow-creature.png" alt="مخلوق الظل" onerror="this.style.display='none'" />
+          <img src="/skins/shadow-creature.png" alt="مخلوق الظل" onerror="this.style.display='none'" />
           مخلوق الظل
         </div>
         <div class="char-option" data-skin="zombie-masculine.png" data-label="زومبي رجل">
-          <img src="skins/zombie-masculine.png" alt="زومبي رجل" onerror="this.style.display='none'" />
+          <img src="/skins/zombie-masculine.png" alt="زومبي رجل" onerror="this.style.display='none'" />
           زومبي رجل
         </div>
         <div class="char-option" data-skin="zombie-feminine.png" data-label="زومبي أنثى">
-          <img src="skins/zombie-feminine.png" alt="زومبي أنثى" onerror="this.style.display='none'" />
+          <img src="/skins/zombie-feminine.png" alt="زومبي أنثى" onerror="this.style.display='none'" />
           زومبي أنثى
         </div>
       </div>
@@ -590,7 +584,11 @@
       function updateCharLabel() {
         var el = document.getElementById("selectedCharLabel");
         if (el) {
-          el.textContent = "الشخصية الحالية: " + window.__SELECTED_CHAR__.modelLabel + " — " + window.__SELECTED_CHAR__.skinLabel;
+          el.textContent =
+            "الشخصية الحالية: " +
+            window.__SELECTED_CHAR__.modelLabel +
+            " — " +
+            window.__SELECTED_CHAR__.skinLabel;
         }
       }
 
@@ -821,6 +819,6 @@
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
   <script src="https://unpkg.com/three@0.160.0/examples/js/loaders/GLTFLoader.js"></script>
-  <script src="game.js"></script>
+  <script src="/game.js"></script>
 </body>
 </html>

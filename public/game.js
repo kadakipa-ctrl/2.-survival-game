@@ -147,52 +147,95 @@ function updateVitalsBars() {
 updateHealthCircle();
 updateVitalsBars();
 
-// محمّل مجسمات GLB والأشكال PNG
-const gltfLoader = (typeof THREE.GLTFLoader === "function") ? new THREE.GLTFLoader() : null;
+const gltfLoader = typeof THREE.GLTFLoader === "function" ? new THREE.GLTFLoader() : null;
 const texLoader = new THREE.TextureLoader();
+const gltfCache = new Map();
+const textureCache = new Map();
 
-function loadCharacterGLBIntoGroup(group, modelFile, skinFile, fallbackBox) {
-  if (!gltfLoader || !modelFile) return;
+function loadSkinTexture(skinFile, onDone) {
+  if (!skinFile) return onDone(null);
+  if (textureCache.has(skinFile)) {
+    return onDone(textureCache.get(skinFile));
+  }
+  const url = `/skins/${skinFile}`;
+  texLoader.load(
+    url,
+    (tex) => {
+      tex.flipY = false;
+      if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+      textureCache.set(skinFile, tex);
+      onDone(tex);
+    },
+    undefined,
+    () => onDone(null)
+  );
+}
+
+function loadModelTemplate(modelFile, onDone) {
+  if (!gltfLoader || !modelFile) return onDone(null);
+  if (gltfCache.has(modelFile)) {
+    return onDone(gltfCache.get(modelFile));
+  }
+  const url = `/models/${modelFile}`;
   gltfLoader.load(
-    `models/${modelFile}`,
+    url,
     (gltf) => {
-      const model = gltf.scene;
-      model.scale.set(1.25, 1.25, 1.25);
-      model.position.y = 0;
+      gltfCache.set(modelFile, gltf.scene);
+      onDone(gltf.scene);
+    },
+    undefined,
+    () => onDone(null)
+  );
+}
 
-      const skinTex = skinFile ? texLoader.load(`skins/${skinFile}`, () => {}, undefined, () => {}) : null;
-      if (skinTex) skinTex.flipY = false;
+function applyCharacterVisuals(entry, modelFile, skinFile) {
+  if (!entry || !entry.group) return;
 
-      model.traverse((child) => {
+  for (let i = entry.group.children.length - 1; i >= 0; i--) {
+    const child = entry.group.children[i];
+    if (child !== entry.fallback) entry.group.remove(child);
+  }
+
+  loadModelTemplate(modelFile, (templateScene) => {
+    if (!templateScene) {
+      entry.fallback.visible = true;
+      return;
+    }
+
+    const modelClone = templateScene.clone(true);
+    modelClone.scale.set(1.35, 1.35, 1.35);
+    modelClone.position.set(0, 0, 0);
+
+    loadSkinTexture(skinFile, (skinTex) => {
+      modelClone.traverse((child) => {
         if (child.isMesh) {
           child.castShadow = true;
           if (skinTex) {
             child.material = new THREE.MeshStandardMaterial({
               map: skinTex,
-              roughness: 0.75
+              roughness: 0.75,
+              metalness: 0.05
             });
+            child.material.needsUpdate = true;
           }
         }
       });
 
-      if (fallbackBox) fallbackBox.visible = false;
-      group.add(model);
-    },
-    undefined,
-    () => {
-      // في حال عدم رفع ملف GLB بعد، يبقى المجسم البديل ظاهراً دون تعليق اللعبة
-    }
-  );
+      entry.fallback.visible = false;
+      entry.group.add(modelClone);
+    });
+  });
 }
 
 const remotePlayers = new Map();
 
 function upsertRemotePlayer(pData) {
   if (!pData || !pData.id || pData.id === selfId) return;
-  let entry = remotePlayers.get(pData.id);
+
   const charModel = pData.character?.model || "character-medium.glb";
   const charSkin = pData.character?.skin || "human-masculine.png";
 
+  let entry = remotePlayers.get(pData.id);
   if (!entry) {
     const grp = new THREE.Group();
 
@@ -217,7 +260,6 @@ function upsertRemotePlayer(pData) {
     grp.add(fallback);
 
     scene.add(grp);
-    loadCharacterGLBIntoGroup(grp, charModel, charSkin, fallback);
 
     entry = {
       group: grp,
@@ -233,16 +275,14 @@ function upsertRemotePlayer(pData) {
       walkPhase: 0
     };
     remotePlayers.set(pData.id, entry);
-  } else if (pData.character && (pData.character.model !== entry.charModel || pData.character.skin !== entry.charSkin)) {
-    entry.charModel = pData.character.model;
-    entry.charSkin = pData.character.skin;
-    // إزالة المجسم السابق وإعادة تحميل الشخصية الجديدة
-    for (let i = entry.group.children.length - 1; i >= 0; i--) {
-      const c = entry.group.children[i];
-      if (c !== entry.fallback) entry.group.remove(c);
-    }
-    entry.fallback.visible = true;
-    loadCharacterGLBIntoGroup(entry.group, entry.charModel, entry.charSkin, entry.fallback);
+    applyCharacterVisuals(entry, charModel, charSkin);
+  } else if (
+    pData.character &&
+    (pData.character.model !== entry.charModel || pData.character.skin !== entry.charSkin)
+  ) {
+    entry.charModel = charModel;
+    entry.charSkin = charSkin;
+    applyCharacterVisuals(entry, entry.charModel, entry.charSkin);
   }
 
   const wx = ((pData.x ?? 900) - 900) / 10;
@@ -592,6 +632,19 @@ function formatChatSender(name, adminFlag) {
   return adminFlag ? `👑 <span class="rainbow-name">${name}</span>` : `<span>${name}</span>`;
 }
 
+function syncOwnCharacterToServer() {
+  const chosenChar = getMySelectedCharacter();
+  try {
+    socket.emit("player:character", { model: chosenChar.model, skin: chosenChar.skin });
+    socket.emit("player:move", {
+      x: playerPos.x * 10 + 900,
+      y: playerPos.z * 10 + 650,
+      hp: playerHealth,
+      character: { model: chosenChar.model, skin: chosenChar.skin }
+    });
+  } catch (_) {}
+}
+
 function initActiveSessionState() {
   const nameInput = document.getElementById("loginName");
   const errEl = document.getElementById("loginError");
@@ -625,7 +678,7 @@ function initActiveSessionState() {
 
   try {
     socket.emit("player:rename", isAdminPlayer ? "مخفي" : playerName);
-    socket.emit("player:character", { model: chosenChar.model, skin: chosenChar.skin });
+    syncOwnCharacterToServer();
   } catch (_) {}
 
   requestLockNoCursor();
@@ -1006,16 +1059,35 @@ document.getElementById("chatForm")?.addEventListener("submit", (e) => {
   input.value = ""; input.blur(); requestLockNoCursor();
 });
 
+socket.on("connect", () => {
+  if (isLoggedIn) {
+    socket.emit("player:rename", isAdminPlayer ? "مخفي" : playerName);
+    syncOwnCharacterToServer();
+  }
+});
 socket.on("world:init", (data) => {
   selfId = data.selfId;
   if (Array.isArray(data.players)) for (const p of data.players) upsertRemotePlayer(p);
+  if (isLoggedIn) syncOwnCharacterToServer();
 });
 socket.on("player:joined", (p) => {
   upsertRemotePlayer(p);
   if (p && p.id !== selfId) appendChat(`<span style="color:#38bdf8;font-weight:bold;">انضم ${p.name || "لاعب"}</span>`);
 });
 socket.on("player:moved", (p) => upsertRemotePlayer(p));
-socket.on("player:character", (p) => upsertRemotePlayer(p));
+socket.on("player:character", (p) => {
+  const existing = remotePlayers.get(p?.id);
+  if (existing) {
+    upsertRemotePlayer({
+      id: p.id,
+      name: existing.name,
+      hp: existing.hp,
+      x: (existing.lastX ?? 0) * 10 + 900,
+      y: (existing.lastZ ?? 0) * 10 + 650,
+      character: p.character
+    });
+  }
+});
 socket.on("player:left", (id) => {
   const entry = remotePlayers.get(id);
   if (entry) appendChat(`<span style="color:#94a3b8;">غادر ${entry.name}</span>`);
