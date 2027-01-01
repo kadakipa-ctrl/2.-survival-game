@@ -147,7 +147,13 @@ function updateVitalsBars() {
 updateHealthCircle();
 updateVitalsBars();
 
-const gltfLoader = typeof THREE.GLTFLoader === "function" ? new THREE.GLTFLoader() : null;
+const GLTFLoaderCtor =
+  typeof THREE.GLTFLoader === "function"
+    ? THREE.GLTFLoader
+    : typeof window.GLTFLoader === "function"
+      ? window.GLTFLoader
+      : null;
+const gltfLoader = GLTFLoaderCtor ? new GLTFLoaderCtor() : null;
 const texLoader = new THREE.TextureLoader();
 const gltfCache = new Map();
 const textureCache = new Map();
@@ -184,7 +190,10 @@ function loadSkinTexture(skinFile, onDone) {
 }
 
 function loadModelTemplate(modelFile, onDone) {
-  if (!gltfLoader || !modelFile) return onDone(null);
+  if (!gltfLoader || !modelFile) {
+    if (!gltfLoader) notifyAssetIssue("GLTFLoader غير محمّل في الصفحة — تحقق من تضمينه في index.html");
+    return onDone(null);
+  }
   if (gltfCache.has(modelFile)) {
     return onDone(gltfCache.get(modelFile));
   }
@@ -329,6 +338,55 @@ function removeRemotePlayer(id) {
     scene.remove(entry.group);
     remotePlayers.delete(id);
   }
+}
+
+let localPlayerGroup = null;
+let localPlayerFallback = null;
+let localPlayerEntry = null;
+let thirdPersonView = false;
+
+function ensureLocalPlayerVisual() {
+  if (localPlayerGroup) return;
+  localPlayerGroup = new THREE.Group();
+
+  localPlayerFallback = new THREE.Mesh(
+    new THREE.BoxGeometry(0.8, 1.8, 0.5),
+    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.7 })
+  );
+  localPlayerFallback.position.y = 0.9;
+  localPlayerGroup.add(localPlayerFallback);
+
+  scene.add(localPlayerGroup);
+  localPlayerEntry = {
+    group: localPlayerGroup,
+    fallback: localPlayerFallback,
+    charModel: null,
+    charSkin: null
+  };
+
+  const chosen = getMySelectedCharacter();
+  localPlayerEntry.charModel = chosen.model;
+  localPlayerEntry.charSkin = chosen.skin;
+  applyCharacterVisuals(localPlayerEntry, chosen.model, chosen.skin);
+}
+
+function syncLocalPlayerVisual(groundY = 0.2) {
+  if (!isLoggedIn) return;
+  ensureLocalPlayerVisual();
+
+  const chosen = getMySelectedCharacter();
+  if (
+    localPlayerEntry.charModel !== chosen.model ||
+    localPlayerEntry.charSkin !== chosen.skin
+  ) {
+    localPlayerEntry.charModel = chosen.model;
+    localPlayerEntry.charSkin = chosen.skin;
+    applyCharacterVisuals(localPlayerEntry, chosen.model, chosen.skin);
+  }
+
+  localPlayerGroup.position.set(playerPos.x, groundY, playerPos.z);
+  localPlayerGroup.rotation.y = yaw + Math.PI;
+  localPlayerGroup.visible = thirdPersonView;
 }
 
 let worldResources = [];
@@ -632,7 +690,7 @@ function renderAllSlots() {
     }
   }
   const currentHot = hotbarSlots[activeHotbarIndex];
-  handGroup.visible = !currentHot || currentHot.type === "starter_stone";
+  handGroup.visible = !thirdPersonView && (!currentHot || currentHot.type === "starter_stone");
   starterStoneHeldMesh.visible = Boolean(currentHot && currentHot.type === "starter_stone");
   if (!hasBlueprintEquipped()) setBuildCircleState(false);
   rebuildBuildPreviewGroup();
@@ -687,6 +745,7 @@ function initActiveSessionState() {
     playerPos.x = 0; playerPos.y = 2.1; playerPos.z = 0;
     velY = 0; isGrounded = true; yaw = 0; pitch = -0.05; cycleElapsed = 40;
     renderAllSlots();
+    syncLocalPlayerVisual(getGroundLevelAt(0, 0) - 0.2);
   } catch (err) {
     console.error("خطأ أثناء تهيئة الجلسة:", err);
   }
@@ -773,6 +832,13 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "Tab") { e.preventDefault(); setTabDrawerState(!tabDrawerOpen); return; }
   if (e.code === "Space" && isGrounded) { e.preventDefault(); velY = 9.5; isGrounded = false; return; }
   const lower = e.key.toLowerCase();
+  if (lower === "v" || lower === "ر") {
+    e.preventDefault();
+    thirdPersonView = !thirdPersonView;
+    renderAllSlots();
+    showToast(thirdPersonView ? "منظور ثالث: رؤية شخصيتك" : "منظور أول");
+    return;
+  }
   if (lower === "f" || lower === "ف") { e.preventDefault(); tryPickupLeafWithF(); return; }
   if (/^[1-5]$/.test(e.key)) {
     const idx = Number(e.key) - 1;
@@ -1215,10 +1281,21 @@ function animate(now) {
       starterStoneHeldMesh.position.z = -0.82; starterStoneHeldMesh.rotation.z = 0;
     }
 
-    camera.position.set(playerPos.x, playerPos.y + 1.35, playerPos.z);
-    camera.rotation.order = "YXZ";
-    camera.rotation.y = yaw;
-    camera.rotation.x = pitch;
+    const groundY = currentIsl ? currentIsl.height - 0.2 : 0.2;
+    syncLocalPlayerVisual(groundY);
+
+    if (thirdPersonView) {
+      const backDist = 5.5;
+      const camX = playerPos.x + Math.sin(yaw) * backDist;
+      const camZ = playerPos.z + Math.cos(yaw) * backDist;
+      camera.position.set(camX, playerPos.y + 2.4, camZ);
+      camera.lookAt(playerPos.x, playerPos.y + 1.4, playerPos.z);
+    } else {
+      camera.position.set(playerPos.x, playerPos.y + 1.35, playerPos.z);
+      camera.rotation.order = "YXZ";
+      camera.rotation.y = yaw;
+      camera.rotation.x = pitch;
+    }
   }
 
   renderer.render(scene, camera);
