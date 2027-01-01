@@ -53,7 +53,7 @@ function serializePlayer(id) {
     x: p.x,
     y: p.y,
     hp: p.hp,
-    character: p.character
+    character: normalizeCharacter(p.character)
   };
 }
 
@@ -71,7 +71,6 @@ io.on("connection", (socket) => {
     }
   };
 
-  // إرسال الحالة الكاملة للاعب الجديد ليرى الجميع وشخصياتهم
   socket.emit("world:init", {
     selfId: socket.id,
     players: Object.keys(players).map(serializePlayer).filter(Boolean),
@@ -79,7 +78,6 @@ io.on("connection", (socket) => {
     gatheredResources: Array.from(gatheredResources)
   });
 
-  // إبلاغ بقية اللاعبين بانضمام اللاعب الجديد
   socket.broadcast.emit("player:joined", serializePlayer(socket.id));
 
   socket.on("player:rename", (rawName) => {
@@ -92,7 +90,6 @@ io.on("connection", (socket) => {
     io.emit("player:joined", serializePlayer(socket.id));
   });
 
-  // اختيار أو تغيير الشخصية وبثها لجميع اللاعبين
   socket.on("player:character", (charData) => {
     const p = players[socket.id];
     if (!p) return;
@@ -104,7 +101,6 @@ io.on("connection", (socket) => {
     });
   });
 
-  // تحديث الحركة + الحفاظ على شخصية اللاعب في البث
   socket.on("player:move", (moveData) => {
     const p = players[socket.id];
     if (!p || !moveData) return;
