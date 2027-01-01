@@ -10,219 +10,192 @@ const io = new Server(server, {
 });
 
 const PORT = process.env.PORT || 3000;
-const ADMIN_SECRET_CODE = "KIOKA2026";
-const RESPAWN_INTERVAL_MS = 2 * 60 * 1000; // كل دقيقتين
+const ADMIN_ONLY_NAME = "nouhe1VS1000";
 
-const PUBLIC_DIR = path.join(__dirname, "public");
-app.use(express.static(PUBLIC_DIR));
+const ALLOWED_MODELS = new Set([
+  "character-medium.glb",
+  "character-feminine.glb",
+  "character-large.glb",
+  "character-small.glb"
+]);
 
-app.get("/", (req, res) => {
-  res.sendFile(path.join(PUBLIC_DIR, "index.html"));
-});
+const ALLOWED_SKINS = new Set([
+  "human-masculine.png",
+  "human-feminine.png",
+  "shadow-creature.png",
+  "zombie-masculine.png",
+  "zombie-feminine.png"
+]);
 
-const GATHER_YIELD = {
-  tree: { wood: 1, leaf: 1 },
-  wood: { wood: 1 },
-  leaf: { leaf: 1 },
-  stone: { stone: 1 }
-};
-
-function createInitialResources() {
-  const types = ["tree", "wood", "leaf", "stone"];
-  const list = [];
-  for (let i = 0; i < 48; i++) {
-    const type = types[i % types.length];
-    list.push({
-      id: `res-${i + 1}`,
-      type,
-      x: 120 + ((i * 137) % 1560),
-      y: 120 + ((i * 193) % 1060),
-      active: true
-    });
-  }
-  return list;
+function normalizeCharacter(charData) {
+  const model = ALLOWED_MODELS.has(charData?.model)
+    ? charData.model
+    : "character-medium.glb";
+  const skin = ALLOWED_SKINS.has(charData?.skin)
+    ? charData.skin
+    : "human-masculine.png";
+  return { model, skin };
 }
 
-let worldResources = createInitialResources();
-let players = {};
-let structures = [];
-let doors = [];
+app.use(express.static(path.join(__dirname, "public")));
 
-function respawnAllResources() {
-  worldResources = worldResources.map((r) => ({ ...r, active: true }));
-  io.emit("resources:respawnAll", worldResources);
-  io.emit("chat:system", "تم إعادة ظهور (ريسبون) الشجر والخشب والورق والحجر!");
+const players = {};
+const structures = [];
+const gatheredResources = new Set();
+
+function serializePlayer(id) {
+  const p = players[id];
+  if (!p) return null;
+  return {
+    id: p.id,
+    name: p.name,
+    isAdmin: p.isAdmin,
+    x: p.x,
+    y: p.y,
+    hp: p.hp,
+    character: p.character
+  };
 }
-
-setInterval(respawnAllResources, RESPAWN_INTERVAL_MS);
 
 io.on("connection", (socket) => {
-  socket.data.isAdmin = false;
-
-  const newPlayer = {
+  players[socket.id] = {
     id: socket.id,
-    name: `لاعب_${socket.id.slice(0, 4)}`,
-    x: 400 + Math.floor(Math.random() * 250),
-    y: 350 + Math.floor(Math.random() * 200),
-    color: `hsl(${Math.floor(Math.random() * 360)}, 75%, 58%)`
+    name: "لاعب",
+    isAdmin: false,
+    x: 900,
+    y: 650,
+    hp: 70,
+    character: {
+      model: "character-medium.glb",
+      skin: "human-masculine.png"
+    }
   };
-  players[socket.id] = newPlayer;
 
+  // إرسال الحالة الكاملة للاعب الجديد ليرى الجميع وشخصياتهم
   socket.emit("world:init", {
     selfId: socket.id,
-    players,
-    resources: worldResources,
+    players: Object.keys(players).map(serializePlayer).filter(Boolean),
     structures,
-    doors
+    gatheredResources: Array.from(gatheredResources)
   });
 
-  socket.broadcast.emit("player:joined", newPlayer);
-  io.emit("chat:system", `انضم ${newPlayer.name} إلى العالم`);
+  // إبلاغ بقية اللاعبين بانضمام اللاعب الجديد
+  socket.broadcast.emit("player:joined", serializePlayer(socket.id));
 
   socket.on("player:rename", (rawName) => {
-    const clean = String(rawName || "").trim().slice(0, 18);
-    if (!clean || !players[socket.id]) return;
-    const oldName = players[socket.id].name;
-    players[socket.id].name = clean;
-    io.emit("player:updated", players[socket.id]);
-    io.emit("chat:system", `${oldName} أصبح اسمه ${clean}`);
-  });
-
-  socket.on("player:move", (pos) => {
     const p = players[socket.id];
-    if (!p || !pos) return;
-    if (typeof pos.x === "number" && typeof pos.y === "number") {
-      p.x = Math.max(20, Math.min(1780, pos.x));
-      p.y = Math.max(20, Math.min(1280, pos.y));
-      socket.broadcast.emit("player:moved", { id: socket.id, x: p.x, y: p.y });
-    }
+    if (!p) return;
+    const cleanName = String(rawName || "لاعب").trim().slice(0, 18) || "لاعب";
+    p.isAdmin = cleanName === ADMIN_ONLY_NAME;
+    p.name = p.isAdmin ? "مخفي" : cleanName;
+
+    io.emit("player:joined", serializePlayer(socket.id));
   });
 
-  socket.on("chat:message", (text) => {
-    const clean = String(text || "").trim().slice(0, 200);
-    if (!clean || !players[socket.id]) return;
-    io.emit("chat:message", {
-      id: Date.now() + "-" + Math.random().toString(36).slice(2, 6),
-      senderId: socket.id,
-      senderName: players[socket.id].name,
-      text: clean,
-      time: new Date().toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })
+  // اختيار أو تغيير الشخصية وبثها لجميع اللاعبين
+  socket.on("player:character", (charData) => {
+    const p = players[socket.id];
+    if (!p) return;
+    p.character = normalizeCharacter(charData);
+
+    io.emit("player:character", {
+      id: socket.id,
+      character: p.character
     });
+  });
+
+  // تحديث الحركة + الحفاظ على شخصية اللاعب في البث
+  socket.on("player:move", (moveData) => {
+    const p = players[socket.id];
+    if (!p || !moveData) return;
+
+    if (typeof moveData.x === "number" && Number.isFinite(moveData.x)) {
+      p.x = moveData.x;
+    }
+    if (typeof moveData.y === "number" && Number.isFinite(moveData.y)) {
+      p.y = moveData.y;
+    }
+    if (typeof moveData.hp === "number" && Number.isFinite(moveData.hp)) {
+      p.hp = Math.max(0, Math.min(100, moveData.hp));
+    }
+    if (moveData.character) {
+      p.character = normalizeCharacter(moveData.character);
+    }
+
+    socket.broadcast.emit("player:moved", serializePlayer(socket.id));
+  });
+
+  socket.on("player:attack", (payload) => {
+    if (!payload || !payload.targetId) return;
+    const target = players[payload.targetId];
+    if (!target) return;
+
+    const dmg = Math.max(1, Math.min(50, Number(payload.damage) || 3));
+    target.hp = Math.max(0, target.hp - dmg);
+
+    io.emit("player:damaged", {
+      attackerId: socket.id,
+      targetId: target.id,
+      damage: dmg,
+      hp: target.hp
+    });
+
+    if (target.hp <= 0) {
+      target.hp = 70;
+      target.x = 900;
+      target.y = 650;
+    }
   });
 
   socket.on("resource:gather", (resourceId) => {
-    const target = worldResources.find((r) => r.id === resourceId);
-    if (!target || !target.active) return;
-
-    target.active = false;
-    const reward = GATHER_YIELD[target.type] || { wood: 1 };
-
-    socket.emit("inventory:add", reward);
-    io.emit("resource:update", target);
+    if (!resourceId) return;
+    gatheredResources.add(String(resourceId));
+    socket.broadcast.emit("resource:gathered", String(resourceId));
   });
 
-  socket.on("build:structure", (data = {}) => {
-    const p = players[socket.id];
-    if (!p) return;
-    const kind = data.kind === "wall" ? "wall" : "floor";
+  socket.on("build:structure", (structData) => {
+    if (!structData || !structData.kind) return;
     const item = {
-      id: "str-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
-      kind,
-      x: typeof data.x === "number" ? data.x : p.x + 30,
-      y: typeof data.y === "number" ? data.y : p.y,
-      ownerName: p.name
+      kind: String(structData.kind),
+      x: Number(structData.x) || 900,
+      y: Number(structData.y) || 650,
+      ownerId: socket.id
     };
     structures.push(item);
-    io.emit("structure:added", item);
+    socket.broadcast.emit("build:structure", item);
   });
 
-  socket.on("door:create", (data = {}) => {
+  socket.on("chat:message", (text) => {
     const p = players[socket.id];
     if (!p) return;
-    const code = String(data.code || "").replace(/\D/g, "").slice(0, 5);
-    if (code.length !== 5) {
-      socket.emit("door:status", { ok: false, message: "يجب إدخال رمز من 5 أرقام" });
-      return;
-    }
-    const door = {
-      id: "door-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
-      x: typeof data.x === "number" ? data.x : p.x + 35,
-      y: typeof data.y === "number" ? data.y : p.y,
-      code,
-      isOpen: false,
-      ownerName: p.name
-    };
-    doors.push(door);
-    io.emit("door:added", {
-      id: door.id,
-      x: door.x,
-      y: door.y,
-      isOpen: door.isOpen,
-      ownerName: door.ownerName
+    const cleanText = String(text || "").trim().slice(0, 240);
+    if (!cleanText) return;
+
+    socket.broadcast.emit("chat:message", {
+      senderId: socket.id,
+      senderName: p.isAdmin ? ADMIN_ONLY_NAME : p.name,
+      text: cleanText
     });
-    socket.emit("door:status", { ok: true, message: `تم إنشاء باب مقفل برمز (${code})` });
   });
 
-  socket.on("door:toggle", ({ doorId, code }) => {
-    const door = doors.find((d) => d.id === doorId);
-    if (!door) return;
-    const cleanCode = String(code || "").trim();
-    if (cleanCode === door.code) {
-      door.isOpen = !door.isOpen;
-      io.emit("door:updated", { id: door.id, isOpen: door.isOpen });
-      socket.emit("door:status", {
-        ok: true,
-        message: door.isOpen ? "تم فتح الباب بالرمز الصحيح" : "تم إغلاق الباب"
-      });
-    } else {
-      socket.emit("door:status", { ok: false, message: "رمز الباب خاطئ (مطلوب 5 أرقام)" });
-    }
-  });
+  socket.on("admin:command", (cmd) => {
+    const p = players[socket.id];
+    if (!p || !p.isAdmin || !cmd) return;
 
-  socket.on("admin:login", (code) => {
-    if (String(code || "").trim() === ADMIN_SECRET_CODE) {
-      socket.data.isAdmin = true;
-      socket.emit("admin:auth", { ok: true, message: "تم تفعيل صلاحية الأدمن" });
-    } else {
-      socket.emit("admin:auth", { ok: false, message: "رمز الأدمن غير صحيح" });
-    }
-  });
-
-  socket.on("admin:command", (payload = {}) => {
-    if (!socket.data.isAdmin) {
-      socket.emit("admin:error", "هذه الميزة للأدمن فقط");
-      return;
-    }
-
-    const { action, targetPlayerId, text, item, amount } = payload;
-
-    if (action === "respawn_now") {
-      respawnAllResources();
-    } else if (action === "announce" && text) {
-      io.emit("chat:system", `[إعلان الأدمن]: ${String(text).slice(0, 140)}`);
-    } else if (action === "give_item" && item) {
-      const qty = Math.max(1, Math.min(20, Number(amount) || 1));
-      const receiverId = targetPlayerId || socket.id;
-      io.to(receiverId).emit("inventory:add", { [item]: qty });
-    } else if (action === "kick" && targetPlayerId) {
-      const targetSocket = io.sockets.sockets.get(targetPlayerId);
-      if (targetSocket) {
-        targetSocket.emit("admin:kicked", "تم طردك بواسطة الأدمن");
-        targetSocket.disconnect(true);
-      }
+    if (cmd.action === "respawn_now") {
+      gatheredResources.clear();
+      io.emit("chat:system", "أعاد الأدمن إحياء جميع الموارد في الجزر.");
+    } else if (cmd.action === "announce" && cmd.text) {
+      io.emit("chat:system", `إعلان الإدارة: ${String(cmd.text).slice(0, 200)}`);
     }
   });
 
   socket.on("disconnect", () => {
-    const p = players[socket.id];
-    if (p) {
-      delete players[socket.id];
-      io.emit("player:left", socket.id);
-      io.emit("chat:system", `غادر ${p.name} العالم`);
-    }
+    delete players[socket.id];
+    socket.broadcast.emit("player:left", socket.id);
   });
 });
 
 server.listen(PORT, () => {
-  console.log(`KIOKA server running on port ${PORT}`);
+  console.log(`KIOKA 3D server running on port ${PORT}`);
 });
