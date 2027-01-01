@@ -44,12 +44,13 @@
       z-index: 9999;
     }
     .login-card {
-      width: 360px;
+      width: 390px;
       background: rgba(15, 23, 42, 0.94);
       border: 1px solid #38bdf8;
       border-radius: 14px;
       padding: 24px;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      position: relative;
     }
     .login-card h1 {
       margin: 0 0 6px;
@@ -58,7 +59,7 @@
       text-align: center;
     }
     .login-card p {
-      margin: 0 0 18px;
+      margin: 0 0 14px;
       font-size: 13px;
       color: #cbd5e1;
       text-align: center;
@@ -85,13 +86,108 @@
       background: #0284c7;
       color: #fff;
       font-weight: bold;
+      cursor: pointer;
     }
     button:hover { background: #0369a1; }
+
+    /* زر علامة الشخص لاختيار الشخصية */
+    #openCharBtn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: #1e293b;
+      border: 1px solid #facc15;
+      color: #fef08a;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+      font-size: 14px;
+    }
+    #openCharBtn:hover {
+      background: #334155;
+    }
+    #selectedCharLabel {
+      text-align: center;
+      font-size: 12px;
+      color: #4ade80;
+      margin-bottom: 10px;
+    }
+
+    /* نافذة اختيار الشخصية */
+    #charSelectModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.85);
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+    }
+    .char-modal-card {
+      width: 440px;
+      max-width: 94vw;
+      background: #0f172a;
+      border: 2px solid #facc15;
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);
+    }
+    .char-modal-card h2 {
+      margin: 0 0 10px;
+      font-size: 18px;
+      color: #facc15;
+      text-align: center;
+    }
+    .char-section-title {
+      font-size: 12px;
+      color: #94a3b8;
+      margin: 10px 0 6px;
+    }
+    .char-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .char-grid.skins {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .char-option {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+      font-size: 12px;
+      color: #f8fafc;
+      cursor: pointer;
+    }
+    .char-option.active {
+      border-color: #4ade80;
+      background: #064e3b;
+    }
+    .char-option img {
+      width: 48px;
+      height: 48px;
+      object-fit: cover;
+      border-radius: 6px;
+      display: block;
+      margin: 0 auto 4px;
+      background: #020617;
+    }
+    #closeCharModalBtn {
+      width: 100%;
+      margin-top: 14px;
+      background: #16a34a;
+      padding: 9px;
+      font-size: 14px;
+    }
+
     #enterGameBtn {
       width: 100%;
       padding: 10px;
       font-size: 15px;
-      margin-top: 6px;
+      margin-top: 4px;
       cursor: pointer;
     }
     #loginError {
@@ -212,10 +308,7 @@
       font-weight: 900;
       color: #4ade80;
     }
-    .vital-bars {
-      width: 105px;
-      font-size: 11px;
-    }
+    .vital-bars { width: 105px; font-size: 11px; }
     .vital-row { margin-bottom: 6px; }
     .vital-row:last-child { margin-bottom: 0; }
     .vital-track {
@@ -266,13 +359,7 @@
       border-color: #facc15;
       box-shadow: 0 0 10px rgba(250, 204, 21, 0.45);
     }
-    .slot-key {
-      position: absolute;
-      top: 3px;
-      right: 6px;
-      font-size: 10px;
-      color: #94a3b8;
-    }
+    .slot-key { position: absolute; top: 3px; right: 6px; font-size: 10px; color: #94a3b8; }
     .slot-icon { font-size: 18px; line-height: 1.1; }
     .slot-title { font-size: 11px; font-weight: bold; }
     .slot-sub { font-size: 10px; color: #4ade80; }
@@ -307,11 +394,7 @@
       font-size: 11px;
     }
     .bag15-cell.selected { border-color: #facc15; }
-    .bag-actions {
-      display: flex;
-      gap: 6px;
-      margin-top: 8px;
-    }
+    .bag-actions { display: flex; gap: 6px; margin-top: 8px; }
     #dropZone {
       margin-top: 8px;
       padding: 9px;
@@ -392,15 +475,8 @@
       padding: 4px;
       font-size: 10px;
     }
-    .circle-piece-btn.chosen {
-      background: #0284c7;
-      border-color: #facc15;
-    }
-    .circle-piece-btn svg {
-      width: 20px;
-      height: 20px;
-      margin-bottom: 2px;
-    }
+    .circle-piece-btn.chosen { background: #0284c7; border-color: #facc15; }
+    .circle-piece-btn svg { width: 20px; height: 20px; margin-bottom: 2px; }
 
     #chatBox {
       position: fixed;
@@ -413,12 +489,7 @@
       padding: 8px;
       z-index: 75;
     }
-    #chatMessages {
-      max-height: 115px;
-      overflow-y: auto;
-      font-size: 12px;
-      margin-bottom: 6px;
-    }
+    #chatMessages { max-height: 115px; overflow-y: auto; font-size: 12px; margin-bottom: 6px; }
     #chatForm { display: flex; gap: 6px; }
     #chatInput { flex: 1; }
 
@@ -452,18 +523,126 @@
           <label for="loginPass">كلمة المرور</label>
           <input id="loginPass" type="password" placeholder="أدخل كلمة المرور..." />
         </div>
+
+        <!-- زر علامة الشخص (نقر أيسر لاختيار الشخصية) -->
+        <button id="openCharBtn" type="button">
+          <span style="font-size:20px;">👤</span>
+          <span>اختر شخصيتك</span>
+        </button>
+        <div id="selectedCharLabel">الشخصية الحالية: متوسط — رجل</div>
+
         <button id="enterGameBtn" type="button">ابدأ اللعب</button>
         <div id="loginError"></div>
       </div>
     </div>
   </div>
 
+  <!-- نافذة اختيار الشخصية -->
+  <div id="charSelectModal">
+    <div class="char-modal-card">
+      <h2>👤 اختر شخصيتك قبل الدخول</h2>
+
+      <div class="char-section-title">1) نوع الجسم (المجسم)</div>
+      <div class="char-grid" id="charModelGrid">
+        <div class="char-option active" data-model="character-medium.glb" data-label="متوسط">متوسط</div>
+        <div class="char-option" data-model="character-feminine.glb" data-label="أنثوي">أنثوي</div>
+        <div class="char-option" data-model="character-large.glb" data-label="ضخم">ضخم</div>
+        <div class="char-option" data-model="character-small.glb" data-label="صغير">صغير</div>
+      </div>
+
+      <div class="char-section-title">2) الشكل (Skin)</div>
+      <div class="char-grid skins" id="charSkinGrid">
+        <div class="char-option active" data-skin="human-masculine.png" data-label="رجل">
+          <img src="skins/human-masculine.png" alt="رجل" onerror="this.style.display='none'" />
+          رجل
+        </div>
+        <div class="char-option" data-skin="human-feminine.png" data-label="امرأة">
+          <img src="skins/human-feminine.png" alt="امرأة" onerror="this.style.display='none'" />
+          امرأة
+        </div>
+        <div class="char-option" data-skin="shadow-creature.png" data-label="مخلوق الظل">
+          <img src="skins/shadow-creature.png" alt="مخلوق الظل" onerror="this.style.display='none'" />
+          مخلوق الظل
+        </div>
+        <div class="char-option" data-skin="zombie-masculine.png" data-label="زومبي رجل">
+          <img src="skins/zombie-masculine.png" alt="زومبي رجل" onerror="this.style.display='none'" />
+          زومبي رجل
+        </div>
+        <div class="char-option" data-skin="zombie-feminine.png" data-label="زومبي أنثى">
+          <img src="skins/zombie-feminine.png" alt="زومبي أنثى" onerror="this.style.display='none'" />
+          زومبي أنثى
+        </div>
+      </div>
+
+      <button id="closeCharModalBtn" type="button">تأكيد الشخصية</button>
+    </div>
+  </div>
+
   <script>
     (function () {
+      window.__SELECTED_CHAR__ = {
+        model: "character-medium.glb",
+        skin: "human-masculine.png",
+        modelLabel: "متوسط",
+        skinLabel: "رجل"
+      };
+
+      function updateCharLabel() {
+        var el = document.getElementById("selectedCharLabel");
+        if (el) {
+          el.textContent = "الشخصية الحالية: " + window.__SELECTED_CHAR__.modelLabel + " — " + window.__SELECTED_CHAR__.skinLabel;
+        }
+      }
+
+      function bindCharModal() {
+        var openBtn = document.getElementById("openCharBtn");
+        var closeBtn = document.getElementById("closeCharModalBtn");
+        var modal = document.getElementById("charSelectModal");
+
+        if (openBtn && !openBtn.__bound) {
+          openBtn.__bound = true;
+          openBtn.addEventListener("click", function () {
+            if (modal) modal.style.display = "flex";
+          });
+        }
+        if (closeBtn && !closeBtn.__bound) {
+          closeBtn.__bound = true;
+          closeBtn.addEventListener("click", function () {
+            if (modal) modal.style.display = "none";
+          });
+        }
+
+        document.querySelectorAll("#charModelGrid .char-option").forEach(function (opt) {
+          if (opt.__bound) return;
+          opt.__bound = true;
+          opt.addEventListener("click", function () {
+            document.querySelectorAll("#charModelGrid .char-option").forEach(function (o) { o.classList.remove("active"); });
+            opt.classList.add("active");
+            window.__SELECTED_CHAR__.model = opt.getAttribute("data-model");
+            window.__SELECTED_CHAR__.modelLabel = opt.getAttribute("data-label");
+            updateCharLabel();
+          });
+        });
+
+        document.querySelectorAll("#charSkinGrid .char-option").forEach(function (opt) {
+          if (opt.__bound) return;
+          opt.__bound = true;
+          opt.addEventListener("click", function () {
+            document.querySelectorAll("#charSkinGrid .char-option").forEach(function (o) { o.classList.remove("active"); });
+            opt.classList.add("active");
+            window.__SELECTED_CHAR__.skin = opt.getAttribute("data-skin");
+            window.__SELECTED_CHAR__.skinLabel = opt.getAttribute("data-label");
+            updateCharLabel();
+          });
+        });
+      }
+
       function forceEnterGame(e) {
         if (e && typeof e.preventDefault === "function") e.preventDefault();
+        var modal = document.getElementById("charSelectModal");
         var overlay = document.getElementById("loginOverlay");
         var hud = document.getElementById("hudRoot");
+        if (modal) modal.style.display = "none";
         if (overlay) overlay.style.setProperty("display", "none", "important");
         if (hud) hud.style.setProperty("display", "block", "important");
         document.body.classList.add("in-game");
@@ -475,6 +654,7 @@
       window.__FORCE_ENTER_GAME__ = forceEnterGame;
 
       function attachBtn() {
+        bindCharModal();
         var btn = document.getElementById("enterGameBtn");
         if (btn && !btn.__boundEnter) {
           btn.__boundEnter = true;
@@ -640,6 +820,7 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/three@0.160.0/examples/js/loaders/GLTFLoader.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
